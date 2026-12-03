@@ -1,4 +1,3 @@
--- ТЕСТОВАЯ ВЕРСИЯ ДЛЯ DELTA
 local P = game:GetService("Players")
 local U = game:GetService("UserInputService")
 local R = game:GetService("RunService")
@@ -9,20 +8,20 @@ local autoRespawn = false
 local flingConn, targetPlayer = nil, nil
 local speedEnabled, targetSpeed, speedThread = false, 16, nil
 
--- Звук клика
+-- Звук
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967" 
 clickSound.Volume = 1
 clickSound.Parent = pg
 
--- Создание UI
+-- Главный экран
 local g = Instance.new("ScreenGui")
 g.Name = "VortexAI"
 g.ResetOnSpawn = false
 g.IgnoreGuiInset = true
 g.Parent = pg
 
--- Кнопка МЕНЮ
+-- Кнопка открытия меню
 local openBtn = Instance.new("TextButton")
 openBtn.Size = UDim2.new(0, 80, 0, 40)
 openBtn.Position = UDim2.new(0, 10, 0, 40)
@@ -55,7 +54,7 @@ t.TextScaled = true
 t.Parent = m
 local c3 = Instance.new("UICorner"); c3.CornerRadius = UDim.new(0, 15); c3.Parent = t
 
--- Функция кнопок
+-- Безопасная функция создания кнопок (исправляет ошибки клика)
 local function B(text, y, callback, color)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(.9, 0, 0, 35)
@@ -68,10 +67,15 @@ local function B(text, y, callback, color)
     b.Parent = m
     local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 10); c.Parent = b
     
-    -- САМОЕ БАЗОВОЕ НАЖАТИЕ
+    -- Обертка для отлова ошибок (если скрипт упадет, вылезет красный текст)
     b.MouseButton1Click:Connect(function()
         clickSound:Play()
-        callback()
+        local success, err = pcall(function()
+            callback(b) -- Передаем саму кнопку b внутрь функции
+        end)
+        if not success then
+            warn("Ошибка в кнопке: " .. tostring(err))
+        end
     end)
     return b
 end
@@ -87,12 +91,12 @@ speedBox.Text = "16"
 speedBox.Parent = m
 local c4 = Instance.new("UICorner"); c4.CornerRadius = UDim.new(0, 8); c4.Parent = speedBox
 
-local speedBtn = B("Скорость: OFF", 85, function()
+B("Скорость: OFF", 85, function(btn)
     speedEnabled = not speedEnabled
     if speedEnabled then
         targetSpeed = tonumber(speedBox.Text) or 16
-        speedBtn.Text = "Скорость: ON (" .. targetSpeed .. ")"
-        speedBtn.BackgroundColor3 = Color3.fromRGB(30,150,30)
+        btn.Text = "Скорость: ON (" .. targetSpeed .. ")"
+        btn.BackgroundColor3 = Color3.fromRGB(30,150,30)
         speedThread = task.spawn(function()
             while speedEnabled do
                 local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
@@ -101,8 +105,8 @@ local speedBtn = B("Скорость: OFF", 85, function()
             end
         end)
     else
-        speedBtn.Text = "Скорость: OFF"
-        speedBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+        btn.Text = "Скорость: OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
         if speedThread then task.cancel(speedThread) speedThread = nil end
         local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
         if h then h.WalkSpeed = 16 end
@@ -110,10 +114,10 @@ local speedBtn = B("Скорость: OFF", 85, function()
 end)
 
 -- ИНФ-ДЖАМП
-local ib = B("Инф-джамп: OFF", 125, function()
+B("Инф-джамп: OFF", 125, function(btn)
     j = not j
-    ib.Text = j and "Инф-джамп: ON" or "Инф-джамп: OFF"
-    ib.BackgroundColor3 = j and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
+    btn.Text = j and "Инф-джамп: ON" or "Инф-джамп: OFF"
+    btn.BackgroundColor3 = j and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
 end)
 
 U.JumpRequest:Connect(function()
@@ -124,10 +128,10 @@ U.JumpRequest:Connect(function()
 end)
 
 -- ПОЛЁТ
-local fb = B("Полёт: OFF", 165, function()
+B("Полёт: OFF", 165, function(btn)
     f = not f
-    fb.Text = f and "Полёт: ON" or "Полёт: OFF"
-    fb.BackgroundColor3 = f and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
+    btn.Text = f and "Полёт: ON" or "Полёт: OFF"
+    btn.BackgroundColor3 = f and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
     
     local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
@@ -189,10 +193,10 @@ task.spawn(function()
         end
     end)
 end)
-local arBtn = B("Авто-респавн: OFF", y, function()
+B("Авто-респавн: OFF", y, function(btn)
     autoRespawn = not autoRespawn
-    arBtn.Text = autoRespawn and "Авто-респавн: ON" or "Авто-респавн: OFF"
-    arBtn.BackgroundColor3 = autoRespawn and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
+    btn.Text = autoRespawn and "Авто-респавн: ON" or "Авто-респавн: OFF"
+    btn.BackgroundColor3 = autoRespawn and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
 end)
 y += 45
 
@@ -269,21 +273,21 @@ B("Выбрать игрока", y, function()
 end)
 y += 45
 
-local flingBtn = B("Флинг: OFF", y, function()
+B("Флинг: OFF", y, function(btn)
     if flingConn then
         flingConn:Disconnect() flingConn = nil
-        flingBtn.Text = "Флинг: OFF"
-        flingBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+        btn.Text = "Флинг: OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
         return
     end
     if not targetPlayer or not targetPlayer.Character then
-        flingBtn.Text = "Цель мертва!"
+        btn.Text = "Цель мертва!"
         task.wait(1.5)
-        flingBtn.Text = "Флинг: OFF"
+        btn.Text = "Флинг: OFF"
         return
     end
-    flingBtn.Text = "Флинг: ON (" .. targetPlayer.DisplayName .. ")"
-    flingBtn.BackgroundColor3 = Color3.fromRGB(150,30,30)
+    btn.Text = "Флинг: ON (" .. targetPlayer.DisplayName .. ")"
+    btn.BackgroundColor3 = Color3.fromRGB(150,30,30)
     
     flingConn = R.Heartbeat:Connect(function()
         local myRoot = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -298,10 +302,8 @@ y += 45
 
 B("Закрыть меню", y, function() g:Destroy() end)
 
--- Открытие меню
-openBtn.MouseButton1Click:Connect(function()
-    m.Visible = not m.Visible
-end)
+-- Открытие/закрытие меню
+openBtn.MouseButton1Click:Connect(function() m.Visible = not m.Visible end)
 U.InputBegan:Connect(function(i, t)
     if not t and i.KeyCode == Enum.KeyCode.K then
         m.Visible = not m.Visible
