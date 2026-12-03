@@ -9,7 +9,7 @@ local autoRespawn = false
 local flingConn, targetPlayer = nil, nil
 local speedEnabled, targetSpeed, speedThread = false, 16, nil
 local flyY = 0
-local isFlinging = false -- Защита от повторного запуска
+local isFlinging = false
 
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967" 
@@ -75,12 +75,37 @@ local uiScale = Instance.new("UIScale")
 uiScale.Scale = 0.6
 uiScale.Parent = m
 
+-- Верхняя панель (ЗА НЕЁ МОЖНО ТАСКАТЬ)
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 40)
 topBar.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 topBar.BackgroundTransparency = 0.2
 topBar.Parent = m
 local cTop = Instance.new("UICorner"); cTop.CornerRadius = UDim.new(0, 15); cTop.Parent = topBar
+
+-- Логика перетаскивания меню
+local dragToggle, dragStart, startPos, dragInput = nil, nil, nil, nil
+local function updateInput(input)
+    local delta = input.Position - dragStart
+    m.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+topBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragToggle = true
+        dragStart = input.Position
+        startPos = m.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragToggle = false end
+        end)
+    end
+end)
+topBar.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+end)
+U.InputChanged:Connect(function(input)
+    if input == dragInput and dragToggle then updateInput(input) end
+end)
 
 local t = Instance.new("TextLabel")
 t.Size = UDim2.new(1, -100, 1, 0)
@@ -349,7 +374,7 @@ B("Выбрать игрока", y, function()
 end)
 y += 35
 
--- ================= РАБОЧИЙ ФЛИНГ (Телепорт + ФИЗИКА) =================
+-- ================= БЕЗОПАСНЫЙ ФЛИНГ (Телепорт к цели и запуск её физики) =================
 B("Флинг: OFF", y, function(btn)
     if flingConn then
         flingConn:Disconnect() flingConn = nil
@@ -370,62 +395,52 @@ B("Флинг: OFF", y, function(btn)
     btn.BackgroundColor3 = Color3.fromRGB(150,30,30)
     isFlinging = true
     
-    -- Запускаем логику в отдельном потоке, чтобы не вешать меню
     task.spawn(function()
         local myChar = p.Character
         local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-        local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
-        
-        if not myRoot or not myHum then return end
-        
-        -- 1. Запоминаем изначальную позицию, чтобы потом вернуться (по желанию)
-        local oldCFrame = myRoot.CFrame
-        local oldSpeed = myHum.WalkSpeed
-        
-        -- 2. Телепортируемся прямо в цель
         local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if targetRoot then
-            myRoot.CFrame = targetRoot.CFrame
-        end
         
-        -- 3. Начинаем безумное вращение и изменение скорости СВОЕГО персонажа
-        -- Это ломает физику и отбрасывает цель
-        local flingLoop = R.Heartbeat:Connect(function()
-            if not isFlinging or not myRoot or not myRoot.Parent then return end
+        if not myRoot or not targetRoot then return end
+        
+        -- Телепортируемся к цели
+        myRoot.CFrame = targetRoot.CFrame
+        
+        -- Включаем безумное вращение для ЦЕЛИ (а не для себя)
+        flingConn = R.Heartbeat:Connect(function()
+            local tRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if not isFlinging or not tRoot then return end
             
-            -- Каждый кадр даем себе огромную скорость во все стороны
-            myRoot.Velocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
-            myRoot.RotVelocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
-            
-            -- И резко крутим модель
-            myRoot.CFrame = myRoot.CFrame * CFrame.Angles(math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)))
+            -- Применяем скорость только к цели
+            tRoot.Velocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
+            tRoot.RotVelocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
+            tRoot.CFrame = tRoot.CFrame * CFrame.Angles(math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)))
         end)
         
-        -- Сохраняем соединение, чтобы можно было выключить
-        flingConn = flingLoop
-        
-        -- Ждем 1.5 секунды, чтобы цель точно улетела, и выключаем
+        -- Ждем 1.5 секунды
         task.wait(1.5)
         
-        -- Останавливаем флинг
-        if flingLoop then flingLoop:Disconnect() end
+        -- Выключаем флинг
+        if flingConn then flingConn:Disconnect() flingConn = nil end
         isFlinging = false
         
-        -- Возвращаем все на место
-        if myRoot and myRoot.Parent then
-            myRoot.Velocity = Vector3.zero
-            myRoot.RotVelocity = Vector3.zero
-            myRoot.CFrame = oldCFrame -- Возвращаемся на старое место
-        end
-        if myHum then
-            myHum.WalkSpeed = oldSpeed
-        end
-        
-        -- Обновляем кнопку
+        -- Кнопка возвращается в исходное состояние
         btn.Text = "Флинг: OFF"
         btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
     end)
 end, Color3.fromRGB(120,40,40))
+y += 45
+
+-- ================= ПОЛЗУНКИ РАЗМЕРА (ВСТРОЕНЫ В КОНЕЦ) =================
+local plusBtn = B("Размер: +", y, function() end)
+plusBtn.MouseButton1Down:Connect(function()
+    uiScale.Scale = math.clamp(uiScale.Scale + 0.1, 0.3, 1.2)
+end)
+y += 35
+
+local minusBtn = B("Размер: -", y, function() end)
+minusBtn.MouseButton1Down:Connect(function()
+    uiScale.Scale = math.clamp(uiScale.Scale - 0.1, 0.3, 1.2)
+end)
 y += 45
 
 -- ================= КНОПКА "V" =================
@@ -442,19 +457,19 @@ openBtn.Visible = false
 openBtn.Parent = g
 local cOpen = Instance.new("UICorner"); cOpen.CornerRadius = UDim.new(1, 0); cOpen.Parent = openBtn
 
-local dragStart, startPos, dragging = nil, nil, false
+local dragStartBtn, startPosBtn, draggingBtn = nil, nil, false
 openBtn.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true; dragStart = input.Position; startPos = openBtn.Position
-        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+        draggingBtn = true; dragStartBtn = input.Position; startPosBtn = openBtn.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then draggingBtn = false end end)
     end
 end)
 U.InputChanged:Connect(function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - dragStart
+    if draggingBtn and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStartBtn
         local screenSize = workspace.CurrentCamera.ViewportSize
-        local newX = math.clamp(startPos.X.Offset + delta.X, 0, screenSize.X - 50)
-        local newY = math.clamp(startPos.Y.Offset + delta.Y, 0, screenSize.Y - 50)
+        local newX = math.clamp(startPosBtn.X.Offset + delta.X, 0, screenSize.X - 50)
+        local newY = math.clamp(startPosBtn.Y.Offset + delta.Y, 0, screenSize.Y - 50)
         openBtn.Position = UDim2.new(0, newX, 0, newY)
     end
 end)
