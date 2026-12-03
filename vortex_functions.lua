@@ -12,7 +12,7 @@ function M:Init()
     local flingConn, targetPlayer = nil, nil
     local autoRespawn = false
     
-    -- Универсальная функция создания UI с закруглением и стеклом
+    -- Универсальная функция создания UI с закруглением
     local function makeUI(class, props, parent, cornerRadius)
         local obj = Instance.new(class)
         for k, v in pairs(props) do obj[k] = v end
@@ -25,14 +25,36 @@ function M:Init()
         return obj
     end
 
-    -- Создание главного окна
+    -- Создание главного GUI
     local g = makeUI("ScreenGui", {Name="VortexAI", ResetOnSpawn=false}, pg)
-    local openBtn = makeUI("TextButton", {Size=UDim2.new(0,70,0,40), Position=UDim2.new(0,10,0,10), BackgroundColor3=Color3.fromRGB(40,40,40), BackgroundTransparency=0.3, TextColor3=Color3.new(1,1,1), Text="МЕНЮ", TextScaled=true}, g, 10)
     
+    -- Кнопка "МЕНЮ" (перетаскиваемая)
+    local openBtn = makeUI("TextButton", {Size=UDim2.new(0,70,0,40), Position=UDim2.new(0,10,0,10), BackgroundColor3=Color3.fromRGB(40,40,40), BackgroundTransparency=0.3, TextColor3=Color3.new(1,1,1), Text="МЕНЮ", TextScaled=true, Active=true}, g, 10)
+    
+    -- Скрипт перетаскивания кнопки
+    local dragStart, startPos, dragging = nil, nil, false
+    openBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = openBtn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    U.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            openBtn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+
+    -- Главное окно меню
     local m = makeUI("Frame", {Size=UDim2.new(0,320,0,600), Position=UDim2.new(.05,0,.1,0), BackgroundColor3=Color3.fromRGB(30,30,30), BackgroundTransparency=0.3, Active=true, Draggable=true}, g, 15)
     local title = makeUI("TextLabel", {Size=UDim2.new(1,0,0,40), BackgroundColor3=Color3.fromRGB(50,50,50), BackgroundTransparency=0.3, Text="vortex ai", TextColor3=Color3.new(1,1,1), TextScaled=true}, m, 15)
     
-    -- Универсальная функция создания кнопок в меню
+    -- Функция создания кнопок
     local function B(text, y, callback, color) 
         local b = makeUI("TextButton", {Size=UDim2.new(.9,0,0,35), Position=UDim2.new(.05,0,0,y), BackgroundColor3=color or Color3.fromRGB(60,60,60), BackgroundTransparency=0.4, TextColor3=Color3.new(1,1,1), Text=text, TextScaled=true}, m, 10)
         b.MouseButton1Click:Connect(callback) 
@@ -47,11 +69,16 @@ function M:Init()
         if h and v then h.WalkSpeed = v end 
     end)
     
-    -- Инф-джамп (оптимизирован)
-    local ib = B("Инф-джамп: выкл", 125, function() 
+    -- ИНФ-ДЖАМП
+    local ib = B("Инф-джамп: OFF", 125, function() 
         j = not j 
-        ib.Text = "Инф-джамп: "..(j and "вкл" or "выкл") 
-        ib.BackgroundColor3 = j and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
+        if j then
+            ib.Text = "Инф-джамп: ON"
+            ib.BackgroundColor3 = Color3.fromRGB(30,150,30) -- Зеленый
+        else
+            ib.Text = "Инф-джамп: OFF"
+            ib.BackgroundColor3 = Color3.fromRGB(60,60,60) -- Серый
+        end
     end)
     U.JumpRequest:Connect(function() 
         if j and p.Character then 
@@ -60,11 +87,16 @@ function M:Init()
         end 
     end)
     
-    -- Полёт (Управление ходьбой + Оптимизация)
-    local fb = B("Полёт: выкл", 165, function() 
+    -- ПОЛЁТ
+    local fb = B("Полёт: OFF", 165, function() 
         f = not f 
-        fb.Text = "Полёт: "..(f and "вкл" or "выкл") 
-        fb.BackgroundColor3 = f and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
+        if f then
+            fb.Text = "Полёт: ON"
+            fb.BackgroundColor3 = Color3.fromRGB(30,150,30)
+        else
+            fb.Text = "Полёт: OFF"
+            fb.BackgroundColor3 = Color3.fromRGB(60,60,60)
+        end
         
         local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart") 
         local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
@@ -77,7 +109,7 @@ function M:Init()
             lv.Parent = r 
             local att = Instance.new("Attachment", r)
             lv.Attachment0 = att
-            h.PlatformStand = true -- Отключаем гравитацию
+            h.PlatformStand = true 
             
             fc = R.Heartbeat:Connect(function() 
                 if not f or not lv or not r.Parent then return end 
@@ -111,7 +143,7 @@ function M:Init()
     end) 
     y += 45
 
-    -- Авто-респавн (через task.spawn, чтобы не вешать поток)
+    -- АВТО-РЕСПАВН
     task.spawn(function()
         p.CharacterAdded:Connect(function(char)
             if autoRespawn then
@@ -123,10 +155,15 @@ function M:Init()
         end)
     end)
     
-    local arBtn = B("Авто-респавн: выкл", y, function()
+    local arBtn = B("Авто-респавн: OFF", y, function()
         autoRespawn = not autoRespawn
-        arBtn.Text = "Авто-респавн: " .. (autoRespawn and "вкл" or "выкл")
-        arBtn.BackgroundColor3 = autoRespawn and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
+        if autoRespawn then
+            arBtn.Text = "Авто-респавн: ON"
+            arBtn.BackgroundColor3 = Color3.fromRGB(30,150,30)
+        else
+            arBtn.Text = "Авто-респавн: OFF"
+            arBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+        end
     end)
     y += 45
 
@@ -158,11 +195,12 @@ function M:Init()
     end)
     y += 45
 
-    local flingBtn = B("Включить флинг", y, function()
+    -- ФЛИНГ
+    local flingBtn = B("Флинг: OFF", y, function()
         if flingConn then 
             flingConn:Disconnect() 
             flingConn = nil 
-            flingBtn.Text = "Включить флинг" 
+            flingBtn.Text = "Флинг: OFF" 
             flingBtn.BackgroundColor3 = Color3.fromRGB(60,60,60) 
             return 
         end
@@ -170,18 +208,16 @@ function M:Init()
         if not targetPlayer or not targetPlayer.Character then 
             flingBtn.Text = "Цель мертва/не выбрана!" 
             task.wait(1.5) 
-            flingBtn.Text = "Включить флинг" 
+            flingBtn.Text = "Флинг: OFF" 
             return 
         end
         
-        flingBtn.Text = "Флинг: " .. targetPlayer.DisplayName 
+        flingBtn.Text = "Флинг: ON (" .. targetPlayer.DisplayName .. ")" 
         flingBtn.BackgroundColor3 = Color3.fromRGB(150,30,30)
         
         flingConn = R.Heartbeat:Connect(function()
             local myRoot = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
             local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-            
-            -- Оптимизация: проверяем только если оба живы и цель существует
             if myRoot and targetRoot then
                 if (myRoot.Position - targetRoot.Position).Magnitude < 5 then
                     targetRoot.CFrame = myRoot.CFrame * CFrame.new(0, -3, 0)
