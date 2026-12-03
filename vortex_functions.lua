@@ -20,11 +20,11 @@ g.ResetOnSpawn = false
 g.IgnoreGuiInset = true
 g.Parent = pg
 
--- ================= ГЛАВНОЕ МЕНЮ (ЦЕНТР ЭКРАНА) =================
+-- ================= ГЛАВНОЕ МЕНЮ (ШИРОКОЕ И НИЗКОЕ) =================
 local m = Instance.new("Frame")
--- Делаем меню фиксированного размера, но так, чтобы оно всегда было по центру
-m.Size = UDim2.new(0, 400, 0, 480)
-m.Position = UDim2.new(0.5, -200, 0.5, -240) -- Центрирование (сдвиг на половину ширины/высоты)
+-- Делаем меню широким (550) и низким (320)
+m.Size = UDim2.new(0, 550, 0, 320)
+m.Position = UDim2.new(0.5, -275, 0.5, -160) -- Центрирование
 m.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 m.BackgroundTransparency = 0.2
 m.Active = true
@@ -85,7 +85,7 @@ scroll.Parent = m
 
 local function B(text, y, callback, color)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(.9, 0, 0, 30) -- Кнопки стали ниже (30 вместо 40)
+    b.Size = UDim2.new(.9, 0, 0, 30)
     b.Position = UDim2.new(.05, 0, 0, y)
     b.BackgroundColor3 = color or Color3.fromRGB(60,60,60)
     b.BackgroundTransparency = 0.4
@@ -107,7 +107,7 @@ local y = 10
 
 -- СКОРОСТЬ
 local speedBox = Instance.new("TextBox")
-speedBox.Size = UDim2.new(.9, 0, 0, 30) -- Поле тоже ниже
+speedBox.Size = UDim2.new(.9, 0, 0, 30)
 speedBox.Position = UDim2.new(.05, 0, 0, y)
 speedBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 speedBox.BackgroundTransparency = 0.4
@@ -115,7 +115,7 @@ speedBox.TextColor3 = Color3.new(1,1,1)
 speedBox.Text = "16"
 speedBox.Parent = scroll
 local c4 = Instance.new("UICorner"); c4.CornerRadius = UDim.new(0, 8); c4.Parent = speedBox
-y += 35 -- Отступ меньше
+y += 35
 
 B("Скорость: OFF", y, function(btn)
     speedEnabled = not speedEnabled
@@ -243,8 +243,8 @@ y += 35
 
 B("Выбрать игрока", y, function()
     local listGui = Instance.new("Frame")
-    listGui.Size = UDim2.new(0, 300, 0, 400)
-    listGui.Position = UDim2.new(0.5, -150, 0.5, -200)
+    listGui.Size = UDim2.new(0, 300, 0, 350)
+    listGui.Position = UDim2.new(0.5, -150, 0.5, -175)
     listGui.BackgroundColor3 = Color3.fromRGB(30,30,30)
     listGui.BackgroundTransparency = 0.2
     listGui.Parent = g
@@ -329,21 +329,21 @@ B("Флинг: OFF", y, function(btn)
 end, Color3.fromRGB(120,40,40))
 y += 45
 
--- ================= КНОПКА "VORTEX AI" =================
+-- ================= КНОПКА "V" (ОТКРЫТИЕ МЕНЮ) =================
 local openBtn = Instance.new("TextButton")
-openBtn.Size = UDim2.new(0, 130, 0, 40)
-openBtn.Position = UDim2.new(0, 20, 0, 20)
+openBtn.Size = UDim2.new(0, 50, 0, 50) -- Размер кнопки
+openBtn.Position = UDim2.new(0, 20, 0, 20) -- Начальная позиция
 openBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 openBtn.BackgroundTransparency = 0.2
-openBtn.Text = "VORTEX AI"
+openBtn.Text = "V" -- Большая английская буква V
 openBtn.TextColor3 = Color3.fromRGB(150, 200, 255)
 openBtn.TextScaled = true
 openBtn.Font = Enum.Font.GothamBold
-openBtn.Visible = false
+openBtn.Visible = false -- Скрыта, пока меню открыто
 openBtn.Parent = g
-local cOpen = Instance.new("UICorner"); cOpen.CornerRadius = UDim.new(0, 10); cOpen.Parent = openBtn
+local cOpen = Instance.new("UICorner"); cOpen.CornerRadius = UDim.new(1, 0); cOpen.Parent = openBtn -- Круглая кнопка
 
--- Перетаскивание кнопки "VORTEX AI"
+-- Перетаскивание кнопки "V"
 local dragStart, startPos, dragging = nil, nil, false
 openBtn.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -354,11 +354,15 @@ end)
 U.InputChanged:Connect(function(input)
     if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
         local delta = input.Position - dragStart
-        openBtn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        -- Ограничиваем перемещение краями экрана
+        local screenSize = workspace.CurrentCamera.ViewportSize
+        local newX = math.clamp(startPos.X.Offset + delta.X, 0, screenSize.X - 50)
+        local newY = math.clamp(startPos.Y.Offset + delta.Y, 0, screenSize.Y - 50)
+        openBtn.Position = UDim2.new(0, newX, 0, newY)
     end
 end)
 
--- ================= ЛОГИКА КНОПОК =================
+-- ================= ЛОГИКА ОТКРЫТИЯ / ЗАКРЫТИЯ =================
 minBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = false
