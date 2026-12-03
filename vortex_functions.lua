@@ -112,7 +112,6 @@ closeBtn.TextScaled = true
 closeBtn.Parent = topBar
 local cClose = Instance.new("UICorner"); cClose.CornerRadius = UDim.new(0, 8); cClose.Parent = closeBtn
 
--- ================= ОБЛАСТЬ ПРОКРУТКИ =================
 local scroll = Instance.new("ScrollingFrame")
 scroll.Size = UDim2.new(1, 0, 1, -40)
 scroll.Position = UDim2.new(0, 0, 0, 40)
@@ -349,6 +348,7 @@ B("Выбрать игрока", y, function()
 end)
 y += 35
 
+-- ================= АГРЕССИВНЫЙ ФЛИНГ =================
 B("Флинг: OFF", y, function(btn)
     if flingConn then
         flingConn:Disconnect() flingConn = nil
@@ -365,12 +365,17 @@ B("Флинг: OFF", y, function(btn)
     btn.Text = "Флинг: ON (" .. targetPlayer.DisplayName .. ")"
     btn.BackgroundColor3 = Color3.fromRGB(150,30,30)
     
+    -- Быстрый цикл флинга
     flingConn = R.Heartbeat:Connect(function()
         local myRoot = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-        local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if myRoot and targetRoot and (myRoot.Position - targetRoot.Position).Magnitude < 5 then
-            targetRoot.CFrame = myRoot.CFrame * CFrame.new(0, -3, 0)
-            targetRoot.Velocity = Vector3.new(0, -1000, 0)
+        local targetChar = targetPlayer.Character
+        local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+        
+        if myRoot and targetRoot then
+            -- Крутим цель и задаем дикую скорость во все стороны
+            targetRoot.CFrame = targetRoot.CFrame * CFrame.Angles(math.random(1, 10), math.random(1, 10), math.random(1, 10))
+            targetRoot.Velocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
+            targetRoot.RotVelocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
         end
     end)
 end, Color3.fromRGB(120,40,40))
@@ -432,9 +437,7 @@ zoomMinusBtn.Font = Enum.Font.GothamBold
 zoomMinusBtn.Parent = g
 local cMinus = Instance.new("UICorner"); cMinus.CornerRadius = UDim.new(1, 0); cMinus.Parent = zoomMinusBtn
 
--- Логика зума для "+" и "−"
-local zoomSpeed = 1.5 -- Скорость изменения размера
-
+local zoomSpeed = 1.5
 local holdingPlus = false
 zoomPlusBtn.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -452,12 +455,8 @@ zoomMinusBtn.InputBegan:Connect(function(input)
 end)
 
 R.Heartbeat:Connect(function()
-    if holdingPlus then
-        uiScale.Scale = math.clamp(uiScale.Scale + (zoomSpeed * 0.01), 0.3, 1.2)
-    end
-    if holdingMinus then
-        uiScale.Scale = math.clamp(uiScale.Scale - (zoomSpeed * 0.01), 0.3, 1.2)
-    end
+    if holdingPlus then uiScale.Scale = math.clamp(uiScale.Scale + (zoomSpeed * 0.01), 0.3, 1.2) end
+    if holdingMinus then uiScale.Scale = math.clamp(uiScale.Scale - (zoomSpeed * 0.01), 0.3, 1.2) end
 end)
 
 -- ================= ЛОГИКА КНОПОК =================
