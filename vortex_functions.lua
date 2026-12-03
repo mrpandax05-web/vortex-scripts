@@ -8,7 +8,7 @@ local j, f, fs, fc, lv = false, false, 50, nil, nil
 local autoRespawn = false
 local flingConn, targetPlayer = nil, nil
 local speedEnabled, targetSpeed, speedThread = false, 16, nil
-local flyY = 0 -- Направление полета по вертикали (для мобилок)
+local flyY = 0
 
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967" 
@@ -21,7 +21,7 @@ g.ResetOnSpawn = false
 g.IgnoreGuiInset = true
 g.Parent = pg
 
--- ================= КНОПКИ ПОЛЕТА (ДЛЯ ТЕЛЕФОНА) =================
+-- ================= КНОПКИ ПОЛЕТА (ТЕЛЕФОН) =================
 local flyUpBtn = Instance.new("TextButton")
 flyUpBtn.Size = UDim2.new(0, 50, 0, 50)
 flyUpBtn.Position = UDim2.new(1, -120, 1, -150)
@@ -46,7 +46,6 @@ flyDownBtn.Visible = false
 flyDownBtn.Parent = g
 local cDown = Instance.new("UICorner"); cDown.CornerRadius = UDim.new(0, 10); cDown.Parent = flyDownBtn
 
--- Обработка нажатий на кнопки вверх/вниз (работает и на телефоне, и на ПК)
 flyUpBtn.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = 1 end
 end)
@@ -113,6 +112,20 @@ closeBtn.TextScaled = true
 closeBtn.Parent = topBar
 local cClose = Instance.new("UICorner"); cClose.CornerRadius = UDim.new(0, 8); cClose.Parent = closeBtn
 
+-- ================= ПОЛЗУНОК ZOOM =================
+local resizeGrip = Instance.new("TextButton")
+resizeGrip.Size = UDim2.new(0, 45, 0, 30)
+resizeGrip.Position = UDim2.new(1, -50, 1, -35)
+resizeGrip.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+resizeGrip.BackgroundTransparency = 0.5
+resizeGrip.Text = "Zoom"
+resizeGrip.TextColor3 = Color3.fromRGB(150, 200, 255)
+resizeGrip.TextScaled = true
+resizeGrip.Font = Enum.Font.GothamBold
+resizeGrip.Parent = m
+local cGrip = Instance.new("UICorner"); cGrip.CornerRadius = UDim.new(0, 6); cGrip.Parent = resizeGrip
+
+-- ================= ОБЛАСТЬ ПРОКРУТКИ =================
 local scroll = Instance.new("ScrollingFrame")
 scroll.Size = UDim2.new(1, 0, 1, -40)
 scroll.Position = UDim2.new(0, 0, 0, 40)
@@ -192,7 +205,6 @@ U.JumpRequest:Connect(function()
     end
 end)
 
--- ИСПРАВЛЕННЫЙ ПОЛЁТ
 B("Полёт: OFF", y, function(btn)
     f = not f
     btn.Text = f and "Полёт: ON" or "Полёт: OFF"
@@ -203,7 +215,6 @@ B("Полёт: OFF", y, function(btn)
     if not r or not h then return end
     
     if f then
-        -- НЕ ВКЛЮЧАЕМ PlatformStand! Просто обнуляем скорость ходьбы, чтобы не мешала.
         h.WalkSpeed = 0
         h.JumpPower = 0
         flyUpBtn.Visible = true
@@ -218,15 +229,9 @@ B("Полёт: OFF", y, function(btn)
         
         fc = R.Heartbeat:Connect(function()
             if not f or not lv or not r.Parent then return end
-            
-            -- Берем направление от джойстика/WASD. Теперь это работает, т.к. нет PlatformStand!
             local d = h.MoveDirection
-            
-            -- Добавляем движение по вертикали с клавиатуры (ПК)
             if U:IsKeyDown(Enum.KeyCode.Space) then d += Vector3.new(0,1,0) end
             if U:IsKeyDown(Enum.KeyCode.LeftControl) then d -= Vector3.new(0,1,0) end
-            
-            -- Добавляем вертикаль с экранных кнопок (Телефон)
             if flyY > 0 then d += Vector3.new(0,1,0) end
             if flyY < 0 then d -= Vector3.new(0,1,0) end
             
@@ -415,6 +420,7 @@ U.InputChanged:Connect(function(input)
     end
 end)
 
+-- ================= ЛОГИКА КНОПОК =================
 minBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = false
@@ -432,45 +438,30 @@ openBtn.MouseButton1Click:Connect(function()
     openBtn.Visible = false
 end)
 
--- ================= ИЗМЕНЕНИЕ РАЗМЕРА ДВУМЯ ПАЛЬЦАМИ =================
-local touches = {}
-local lastDistance = 0
+-- ================= РЕГУЛИРОВКА РАЗМЕРА (ZOOM) =================
+local resizing = false
+local resizeStartPos = nil
+local startScale = nil
 
-U.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch then
-        touches[input] = input.Position
-    end
-end)
-
-U.InputEnded:Connect(function(input)
-    if touches[input] then
-        touches[input] = nil
-    end
-    if #touches < 2 then
-        lastDistance = 0
+resizeGrip.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        resizing = true
+        resizeStartPos = input.Position
+        startScale = uiScale.Scale
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                resizing = false
+            end
+        end)
     end
 end)
 
 U.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch and touches[input] then
-        touches[input] = input.Position
-        
-        local touchList = {}
-        for i, pos in pairs(touches) do
-            table.insert(touchList, pos)
-        end
-        
-        if #touchList == 2 then
-            local currentDistance = (touchList[1] - touchList[2]).Magnitude
-            
-            if lastDistance > 0 then
-                local delta = currentDistance - lastDistance
-                local newScale = uiScale.Scale + (delta * 0.005)
-                uiScale.Scale = math.clamp(newScale, 0.3, 1.2)
-            end
-            lastDistance = currentDistance
-        else
-            lastDistance = 0
-        end
+    if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - resizeStartPos
+        -- Изменяем масштаб в зависимости от движения мыши/пальца
+        local scaleChange = (delta.X + delta.Y) * 0.001
+        -- Ограничиваем, чтобы меню не стало слишком маленьким или огромным
+        uiScale.Scale = math.clamp(startScale + scaleChange, 0.3, 1.2)
     end
 end)
