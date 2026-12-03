@@ -112,19 +112,6 @@ closeBtn.TextScaled = true
 closeBtn.Parent = topBar
 local cClose = Instance.new("UICorner"); cClose.CornerRadius = UDim.new(0, 8); cClose.Parent = closeBtn
 
--- ================= ПОЛЗУНОК ZOOM =================
-local resizeGrip = Instance.new("TextButton")
-resizeGrip.Size = UDim2.new(0, 45, 0, 30)
-resizeGrip.Position = UDim2.new(1, -50, 1, -35)
-resizeGrip.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-resizeGrip.BackgroundTransparency = 0.5
-resizeGrip.Text = "Zoom"
-resizeGrip.TextColor3 = Color3.fromRGB(150, 200, 255)
-resizeGrip.TextScaled = true
-resizeGrip.Font = Enum.Font.GothamBold
-resizeGrip.Parent = m
-local cGrip = Instance.new("UICorner"); cGrip.CornerRadius = UDim.new(0, 6); cGrip.Parent = resizeGrip
-
 -- ================= ОБЛАСТЬ ПРОКРУТКИ =================
 local scroll = Instance.new("ScrollingFrame")
 scroll.Size = UDim2.new(1, 0, 1, -40)
@@ -420,11 +407,66 @@ U.InputChanged:Connect(function(input)
     end
 end)
 
+-- ================= КНОПКИ "+" и "−" В ПРАВОМ НИЖНЕМ УГЛУ ЭКРАНА =================
+local zoomPlusBtn = Instance.new("TextButton")
+zoomPlusBtn.Size = UDim2.new(0, 45, 0, 45)
+zoomPlusBtn.Position = UDim2.new(1, -60, 1, -60)
+zoomPlusBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+zoomPlusBtn.BackgroundTransparency = 0.3
+zoomPlusBtn.Text = "+"
+zoomPlusBtn.TextColor3 = Color3.fromRGB(150, 200, 255)
+zoomPlusBtn.TextScaled = true
+zoomPlusBtn.Font = Enum.Font.GothamBold
+zoomPlusBtn.Parent = g
+local cPlus = Instance.new("UICorner"); cPlus.CornerRadius = UDim.new(1, 0); cPlus.Parent = zoomPlusBtn
+
+local zoomMinusBtn = Instance.new("TextButton")
+zoomMinusBtn.Size = UDim2.new(0, 45, 0, 45)
+zoomMinusBtn.Position = UDim2.new(1, -115, 1, -60)
+zoomMinusBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+zoomMinusBtn.BackgroundTransparency = 0.3
+zoomMinusBtn.Text = "−"
+zoomMinusBtn.TextColor3 = Color3.fromRGB(150, 200, 255)
+zoomMinusBtn.TextScaled = true
+zoomMinusBtn.Font = Enum.Font.GothamBold
+zoomMinusBtn.Parent = g
+local cMinus = Instance.new("UICorner"); cMinus.CornerRadius = UDim.new(1, 0); cMinus.Parent = zoomMinusBtn
+
+-- Логика зума для "+" и "−"
+local zoomSpeed = 1.5 -- Скорость изменения размера
+
+local holdingPlus = false
+zoomPlusBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        holdingPlus = true
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then holdingPlus = false end end)
+    end
+end)
+
+local holdingMinus = false
+zoomMinusBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        holdingMinus = true
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then holdingMinus = false end end)
+    end
+end)
+
+R.Heartbeat:Connect(function()
+    if holdingPlus then
+        uiScale.Scale = math.clamp(uiScale.Scale + (zoomSpeed * 0.01), 0.3, 1.2)
+    end
+    if holdingMinus then
+        uiScale.Scale = math.clamp(uiScale.Scale - (zoomSpeed * 0.01), 0.3, 1.2)
+    end
+end)
+
 -- ================= ЛОГИКА КНОПОК =================
 minBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = false
     openBtn.Visible = true
+    zoomPlusBtn.Visible = false
+    zoomMinusBtn.Visible = false
 end)
 
 closeBtn.MouseButton1Click:Connect(function()
@@ -436,32 +478,6 @@ openBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = true
     openBtn.Visible = false
-end)
-
--- ================= РЕГУЛИРОВКА РАЗМЕРА (ZOOM) =================
-local resizing = false
-local resizeStartPos = nil
-local startScale = nil
-
-resizeGrip.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        resizing = true
-        resizeStartPos = input.Position
-        startScale = uiScale.Scale
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                resizing = false
-            end
-        end)
-    end
-end)
-
-U.InputChanged:Connect(function(input)
-    if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - resizeStartPos
-        -- Изменяем масштаб в зависимости от движения мыши/пальца
-        local scaleChange = (delta.X + delta.Y) * 0.001
-        -- Ограничиваем, чтобы меню не стало слишком маленьким или огромным
-        uiScale.Scale = math.clamp(startScale + scaleChange, 0.3, 1.2)
-    end
+    zoomPlusBtn.Visible = true
+    zoomMinusBtn.Visible = true
 end)
