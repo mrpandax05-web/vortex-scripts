@@ -10,23 +10,35 @@ gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local collapse = Instance.new("TextButton")
-collapse.Size = UDim2.fromOffset(40, 40)
+collapse.Name = "Collapse"
+collapse.Size = UDim2.fromOffset(48, 48)
 collapse.Position = UDim2.fromOffset(16, 16)
-collapse.Text = "Б"
-collapse.TextSize = 20
+collapse.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+collapse.TextColor3 = Color3.fromRGB(255, 255, 255)
+collapse.TextSize = 22
+collapse.Text = "B"
 collapse.Parent = gui
 
 local toggle = Instance.new("TextButton")
-toggle.Size = UDim2.fromOffset(160, 40)
-toggle.Position = UDim2.fromOffset(64, 16)
-toggle.Text = "Infinite Jump"
-toggle.TextSize = 18
-toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.Name = "InfiniteJump"
+toggle.Size = UDim2.fromOffset(160, 48)
+toggle.Position = UDim2.fromOffset(72, 16)
 toggle.BackgroundColor3 = Color3.fromRGB(65, 65, 65)
+toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggle.TextSize = 18
+toggle.Text = "Infinite Jump"
 toggle.Parent = gui
 
-collapse.Activated:Connect(function()
+local function togglePanel()
     toggle.Visible = not toggle.Visible
+end
+
+collapse.Activated:Connect(togglePanel)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.KeyCode == Enum.KeyCode.B then
+        togglePanel()
+    end
 end)
 
 toggle.Activated:Connect(function()
@@ -36,24 +48,28 @@ toggle.Activated:Connect(function()
         or Color3.fromRGB(65, 65, 65)
 end)
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed or not enabled or input.KeyCode ~= Enum.KeyCode.Space then
+UserInputService.JumpRequest:Connect(function()
+    if not enabled then
         return
     end
 
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     local root = character and character:FindFirstChild("HumanoidRootPart")
+
     if not humanoid or not root or humanoid.Health <= 0 then
         return
     end
 
     local state = humanoid:GetState()
-    if state == Enum.HumanoidStateType.Jumping
-        or state == Enum.HumanoidStateType.Freefall then
-        local velocity = root.AssemblyLinearVelocity
-        local jumpSpeed = humanoid.UseJumpPower and humanoid.JumpPower
-            or math.sqrt(2 * workspace.Gravity * humanoid.JumpHeight)
-        root.AssemblyLinearVelocity = Vector3.new(velocity.X, jumpSpeed, velocity.Z)
+    if state ~= Enum.HumanoidStateType.Jumping
+        and state ~= Enum.HumanoidStateType.Freefall then
+        return
     end
+
+    local velocity = root.AssemblyLinearVelocity
+    local jumpSpeed = humanoid.UseJumpPower and humanoid.JumpPower
+        or math.sqrt(2 * workspace.Gravity * humanoid.JumpHeight)
+
+    root.AssemblyLinearVelocity = Vector3.new(velocity.X, jumpSpeed, velocity.Z)
 end)
