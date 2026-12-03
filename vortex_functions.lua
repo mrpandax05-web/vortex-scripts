@@ -3,95 +3,121 @@ local U = game:GetService("UserInputService")
 local R = game:GetService("RunService")
 local p = P.LocalPlayer
 local pg = p:WaitForChild("PlayerGui")
+
 local j, f, fs, fc, lv = false, false, 50, nil, nil
 local autoRespawn = false
 local flingConn, targetPlayer = nil, nil
 local speedEnabled, targetSpeed, speedThread = false, 16, nil
 
--- Звук
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967" 
 clickSound.Volume = 1
 clickSound.Parent = pg
 
--- Главный экран
 local g = Instance.new("ScreenGui")
 g.Name = "VortexAI"
 g.ResetOnSpawn = false
 g.IgnoreGuiInset = true
 g.Parent = pg
 
--- Кнопка открытия меню
-local openBtn = Instance.new("TextButton")
-openBtn.Size = UDim2.new(0, 80, 0, 40)
-openBtn.Position = UDim2.new(0, 10, 0, 40)
-openBtn.BackgroundColor3 = Color3.fromRGB(40,40,40)
-openBtn.TextColor3 = Color3.new(1,1,1)
-openBtn.Text = "MENU"
-openBtn.TextScaled = true
-openBtn.Parent = g
-local c1 = Instance.new("UICorner"); c1.CornerRadius = UDim.new(0, 10); c1.Parent = openBtn
-
--- Само меню
+-- ================= ГЛАВНОЕ МЕНЮ (ЦЕНТР ЭКРАНА) =================
 local m = Instance.new("Frame")
-m.Size = UDim2.new(0, 320, 0, 600)
-m.Position = UDim2.new(.05, 0, .1, 0)
-m.BackgroundColor3 = Color3.fromRGB(30,30,30)
-m.BackgroundTransparency = 0.3
+-- Делаем меню фиксированного размера, но так, чтобы оно всегда было по центру
+m.Size = UDim2.new(0, 400, 0, 480)
+m.Position = UDim2.new(0.5, -200, 0.5, -240) -- Центрирование (сдвиг на половину ширины/высоты)
+m.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+m.BackgroundTransparency = 0.2
 m.Active = true
-m.Draggable = true
 m.Parent = g
 local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0, 15); c2.Parent = m
 
+-- Верхняя панель
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 40)
+topBar.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+topBar.BackgroundTransparency = 0.2
+topBar.Parent = m
+local cTop = Instance.new("UICorner"); cTop.CornerRadius = UDim.new(0, 15); cTop.Parent = topBar
+
 -- Заголовок
 local t = Instance.new("TextLabel")
-t.Size = UDim2.new(1, 0, 0, 40)
-t.BackgroundColor3 = Color3.fromRGB(50,50,50)
-t.BackgroundTransparency = 0.3
-t.Text = "vortex ai"
-t.TextColor3 = Color3.new(1,1,1)
+t.Size = UDim2.new(1, -100, 1, 0)
+t.Position = UDim2.new(0, 20, 0, 0)
+t.BackgroundTransparency = 1
+t.Text = "VORTEX AI"
+t.TextColor3 = Color3.fromRGB(150, 200, 255)
 t.TextScaled = true
-t.Parent = m
-local c3 = Instance.new("UICorner"); c3.CornerRadius = UDim.new(0, 15); c3.Parent = t
+t.TextXAlignment = Enum.TextXAlignment.Left
+t.Font = Enum.Font.GothamBold
+t.Parent = topBar
 
--- Безопасная функция создания кнопок (исправляет ошибки клика)
+-- Кнопка Свернуть (—)
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 30, 0, 30)
+minBtn.Position = UDim2.new(1, -75, 0, 5)
+minBtn.BackgroundColor3 = Color3.fromRGB(200, 150, 50)
+minBtn.Text = "—"
+minBtn.TextColor3 = Color3.new(1,1,1)
+minBtn.TextScaled = true
+minBtn.Parent = topBar
+local cMin = Instance.new("UICorner"); cMin.CornerRadius = UDim.new(0, 8); cMin.Parent = minBtn
+
+-- Кнопка Закрыть (X)
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -40, 0, 5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.TextScaled = true
+closeBtn.Parent = topBar
+local cClose = Instance.new("UICorner"); cClose.CornerRadius = UDim.new(0, 8); cClose.Parent = closeBtn
+
+-- ================= ОБЛАСТЬ ПРОКРУТКИ =================
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, 0, 1, -40)
+scroll.Position = UDim2.new(0, 0, 0, 40)
+scroll.BackgroundTransparency = 1
+scroll.ScrollBarThickness = 4
+scroll.ScrollBarImageColor3 = Color3.fromRGB(150, 200, 255)
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.Parent = m
+
 local function B(text, y, callback, color)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(.9, 0, 0, 35)
+    b.Size = UDim2.new(.9, 0, 0, 30) -- Кнопки стали ниже (30 вместо 40)
     b.Position = UDim2.new(.05, 0, 0, y)
     b.BackgroundColor3 = color or Color3.fromRGB(60,60,60)
     b.BackgroundTransparency = 0.4
     b.TextColor3 = Color3.new(1,1,1)
     b.Text = text
     b.TextScaled = true
-    b.Parent = m
-    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 10); c.Parent = b
+    b.Parent = scroll
+    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = b
     
-    -- Обертка для отлова ошибок (если скрипт упадет, вылезет красный текст)
     b.MouseButton1Click:Connect(function()
         clickSound:Play()
-        local success, err = pcall(function()
-            callback(b) -- Передаем саму кнопку b внутрь функции
-        end)
-        if not success then
-            warn("Ошибка в кнопке: " .. tostring(err))
-        end
+        local success, err = pcall(function() callback(b) end)
+        if not success then warn("Ошибка: " .. tostring(err)) end
     end)
     return b
 end
 
+local y = 10
+
 -- СКОРОСТЬ
 local speedBox = Instance.new("TextBox")
-speedBox.Size = UDim2.new(.9, 0, 0, 30)
-speedBox.Position = UDim2.new(.05, 0, 0, 50)
-speedBox.BackgroundColor3 = Color3.fromRGB(50,50,50)
+speedBox.Size = UDim2.new(.9, 0, 0, 30) -- Поле тоже ниже
+speedBox.Position = UDim2.new(.05, 0, 0, y)
+speedBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 speedBox.BackgroundTransparency = 0.4
 speedBox.TextColor3 = Color3.new(1,1,1)
 speedBox.Text = "16"
-speedBox.Parent = m
+speedBox.Parent = scroll
 local c4 = Instance.new("UICorner"); c4.CornerRadius = UDim.new(0, 8); c4.Parent = speedBox
+y += 35 -- Отступ меньше
 
-B("Скорость: OFF", 85, function(btn)
+B("Скорость: OFF", y, function(btn)
     speedEnabled = not speedEnabled
     if speedEnabled then
         targetSpeed = tonumber(speedBox.Text) or 16
@@ -112,13 +138,15 @@ B("Скорость: OFF", 85, function(btn)
         if h then h.WalkSpeed = 16 end
     end
 end)
+y += 35
 
 -- ИНФ-ДЖАМП
-B("Инф-джамп: OFF", 125, function(btn)
+B("Инф-джамп: OFF", y, function(btn)
     j = not j
     btn.Text = j and "Инф-джамп: ON" or "Инф-джамп: OFF"
     btn.BackgroundColor3 = j and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
 end)
+y += 35
 
 U.JumpRequest:Connect(function()
     if j and p.Character then
@@ -128,7 +156,7 @@ U.JumpRequest:Connect(function()
 end)
 
 -- ПОЛЁТ
-B("Полёт: OFF", 165, function(btn)
+B("Полёт: OFF", y, function(btn)
     f = not f
     btn.Text = f and "Полёт: ON" or "Полёт: OFF"
     btn.BackgroundColor3 = f and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
@@ -159,14 +187,14 @@ B("Полёт: OFF", 165, function(btn)
         if h then h.PlatformStand = false end
     end
 end)
+y += 35
 
 -- ТЕЛЕПОРТЫ
-local y = 205
 B("Телепорт в VOID", y, function()
     local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     if r then r.CFrame = CFrame.new(Vector3.new(0,-500,0)) end
 end)
-y += 45
+y += 35
 
 B("Телепорт в ЦЕНТР", y, function()
     local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -180,7 +208,7 @@ B("Телепорт в ЦЕНТР", y, function()
     end
     r.CFrame = CFrame.new(mapCenter)
 end)
-y += 45
+y += 35
 
 -- АВТО-РЕСПАВН
 task.spawn(function()
@@ -198,9 +226,9 @@ B("Авто-респавн: OFF", y, function(btn)
     btn.Text = autoRespawn and "Авто-респавн: ON" or "Авто-респавн: OFF"
     btn.BackgroundColor3 = autoRespawn and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
 end)
-y += 45
+y += 35
 
--- ФЛИНГ
+-- ЦЕЛЬ (ФЛИНГ)
 local targetLabel = Instance.new("TextLabel")
 targetLabel.Size = UDim2.new(.9, 0, 0, 30)
 targetLabel.Position = UDim2.new(.05, 0, 0, y)
@@ -209,14 +237,14 @@ targetLabel.BackgroundTransparency = 0.4
 targetLabel.TextColor3 = Color3.new(1,1,1)
 targetLabel.Text = "Цель: не выбрана"
 targetLabel.TextScaled = true
-targetLabel.Parent = m
+targetLabel.Parent = scroll
 local c5 = Instance.new("UICorner"); c5.CornerRadius = UDim.new(0, 8); c5.Parent = targetLabel
-y += 40
+y += 35
 
 B("Выбрать игрока", y, function()
     local listGui = Instance.new("Frame")
-    listGui.Size = UDim2.new(0, 250, 0, 350)
-    listGui.Position = UDim2.new(0.5, -125, 0.5, -175)
+    listGui.Size = UDim2.new(0, 300, 0, 400)
+    listGui.Position = UDim2.new(0.5, -150, 0.5, -200)
     listGui.BackgroundColor3 = Color3.fromRGB(30,30,30)
     listGui.BackgroundTransparency = 0.2
     listGui.Parent = g
@@ -231,25 +259,26 @@ B("Выбрать игрока", y, function()
     listTitle.Parent = listGui
     local cTitle = Instance.new("UICorner"); cTitle.CornerRadius = UDim.new(0, 15); cTitle.Parent = listTitle
     
-    local scroll = Instance.new("ScrollingFrame")
-    scroll.Size = UDim2.new(1, 0, 0.85, -40)
-    scroll.Position = UDim2.new(0, 0, 0, 40)
-    scroll.BackgroundTransparency = 1
-    scroll.ScrollBarThickness = 5
-    scroll.Parent = listGui
+    local scrollList = Instance.new("ScrollingFrame")
+    scrollList.Size = UDim2.new(1, 0, 0.85, -40)
+    scrollList.Position = UDim2.new(0, 0, 0, 40)
+    scrollList.BackgroundTransparency = 1
+    scrollList.ScrollBarThickness = 5
+    scrollList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    scrollList.Parent = listGui
     
     local yPos = 5
     for _, plr in ipairs(P:GetPlayers()) do
         if plr ~= p then
             local btn = Instance.new("TextButton")
-            btn.Size = UDim2.new(0.9, 0, 0, 35)
+            btn.Size = UDim2.new(0.9, 0, 0, 30)
             btn.Position = UDim2.new(0.05, 0, 0, yPos)
             btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
             btn.BackgroundTransparency = 0.4
             btn.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
             btn.TextColor3 = Color3.new(1,1,1)
             btn.TextScaled = true
-            btn.Parent = scroll
+            btn.Parent = scrollList
             local cBtn = Instance.new("UICorner"); cBtn.CornerRadius = UDim.new(0, 8); cBtn.Parent = btn
             
             btn.MouseButton1Click:Connect(function()
@@ -257,21 +286,21 @@ B("Выбрать игрока", y, function()
                 targetLabel.Text = "Цель: " .. plr.DisplayName
                 listGui:Destroy()
             end)
-            yPos += 40
+            yPos += 35
         end
     end
     
-    local closeBtn = Instance.new("TextButton")
-    closeBtn.Size = UDim2.new(0.3, 0, 0, 30)
-    closeBtn.Position = UDim2.new(0.35, 0, 1, -35)
-    closeBtn.BackgroundColor3 = Color3.fromRGB(150,40,40)
-    closeBtn.Text = "Закрыть"
-    closeBtn.TextColor3 = Color3.new(1,1,1)
-    closeBtn.Parent = listGui
-    local cClose = Instance.new("UICorner"); cClose.CornerRadius = UDim.new(0, 8); cClose.Parent = closeBtn
-    closeBtn.MouseButton1Click:Connect(function() listGui:Destroy() end)
+    local closeBtnList = Instance.new("TextButton")
+    closeBtnList.Size = UDim2.new(0.3, 0, 0, 30)
+    closeBtnList.Position = UDim2.new(0.35, 0, 1, -35)
+    closeBtnList.BackgroundColor3 = Color3.fromRGB(150,40,40)
+    closeBtnList.Text = "Закрыть"
+    closeBtnList.TextColor3 = Color3.new(1,1,1)
+    closeBtnList.Parent = listGui
+    local cCloseList = Instance.new("UICorner"); cCloseList.CornerRadius = UDim.new(0, 8); cCloseList.Parent = closeBtnList
+    closeBtnList.MouseButton1Click:Connect(function() listGui:Destroy() end)
 end)
-y += 45
+y += 35
 
 B("Флинг: OFF", y, function(btn)
     if flingConn then
@@ -300,12 +329,49 @@ B("Флинг: OFF", y, function(btn)
 end, Color3.fromRGB(120,40,40))
 y += 45
 
-B("Закрыть меню", y, function() g:Destroy() end)
+-- ================= КНОПКА "VORTEX AI" =================
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 130, 0, 40)
+openBtn.Position = UDim2.new(0, 20, 0, 20)
+openBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+openBtn.BackgroundTransparency = 0.2
+openBtn.Text = "VORTEX AI"
+openBtn.TextColor3 = Color3.fromRGB(150, 200, 255)
+openBtn.TextScaled = true
+openBtn.Font = Enum.Font.GothamBold
+openBtn.Visible = false
+openBtn.Parent = g
+local cOpen = Instance.new("UICorner"); cOpen.CornerRadius = UDim.new(0, 10); cOpen.Parent = openBtn
 
--- Открытие/закрытие меню
-openBtn.MouseButton1Click:Connect(function() m.Visible = not m.Visible end)
-U.InputBegan:Connect(function(i, t)
-    if not t and i.KeyCode == Enum.KeyCode.K then
-        m.Visible = not m.Visible
+-- Перетаскивание кнопки "VORTEX AI"
+local dragStart, startPos, dragging = nil, nil, false
+openBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; dragStart = input.Position; startPos = openBtn.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
     end
+end)
+U.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        openBtn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- ================= ЛОГИКА КНОПОК =================
+minBtn.MouseButton1Click:Connect(function()
+    clickSound:Play()
+    m.Visible = false
+    openBtn.Visible = true
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    clickSound:Play()
+    g:Destroy()
+end)
+
+openBtn.MouseButton1Click:Connect(function()
+    clickSound:Play()
+    m.Visible = true
+    openBtn.Visible = false
 end)
