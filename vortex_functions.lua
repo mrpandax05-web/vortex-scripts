@@ -8,6 +8,7 @@ local j, f, fs, fc, lv = false, false, 50, nil, nil
 local autoRespawn = false
 local flingConn, targetPlayer = nil, nil
 local speedEnabled, targetSpeed, speedThread = false, 16, nil
+local flyY = 0 -- Направление полета по вертикали (для мобилок)
 
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967" 
@@ -20,24 +21,60 @@ g.ResetOnSpawn = false
 g.IgnoreGuiInset = true
 g.Parent = pg
 
+-- ================= КНОПКИ ПОЛЕТА (ДЛЯ ТЕЛЕФОНА) =================
+local flyUpBtn = Instance.new("TextButton")
+flyUpBtn.Size = UDim2.new(0, 50, 0, 50)
+flyUpBtn.Position = UDim2.new(1, -120, 1, -150)
+flyUpBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+flyUpBtn.BackgroundTransparency = 0.5
+flyUpBtn.Text = "↑"
+flyUpBtn.TextColor3 = Color3.new(1,1,1)
+flyUpBtn.TextScaled = true
+flyUpBtn.Visible = false
+flyUpBtn.Parent = g
+local cUp = Instance.new("UICorner"); cUp.CornerRadius = UDim.new(0, 10); cUp.Parent = flyUpBtn
+
+local flyDownBtn = Instance.new("TextButton")
+flyDownBtn.Size = UDim2.new(0, 50, 0, 50)
+flyDownBtn.Position = UDim2.new(1, -120, 1, -90)
+flyDownBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+flyDownBtn.BackgroundTransparency = 0.5
+flyDownBtn.Text = "↓"
+flyDownBtn.TextColor3 = Color3.new(1,1,1)
+flyDownBtn.TextScaled = true
+flyDownBtn.Visible = false
+flyDownBtn.Parent = g
+local cDown = Instance.new("UICorner"); cDown.CornerRadius = UDim.new(0, 10); cDown.Parent = flyDownBtn
+
+-- Обработка нажатий на кнопки вверх/вниз (работает и на телефоне, и на ПК)
+flyUpBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = 1 end
+end)
+flyUpBtn.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = 0 end
+end)
+flyDownBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = -1 end
+end)
+flyDownBtn.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = 0 end
+end)
+
 -- ================= ГЛАВНОЕ МЕНЮ =================
 local m = Instance.new("Frame")
-m.Size = UDim2.new(0, 550, 0, 320) -- Изначальный размер (широкий и низкий)
-m.Position = UDim2.new(0.5, 0, 0.5, 0) -- Центр экрана
-m.AnchorPoint = Vector2.new(0.5, 0.5) -- Точка привязки в центр (чтобы масштабировалось от центра)
+m.Size = UDim2.new(0, 550, 0, 320)
+m.Position = UDim2.new(0.5, 0, 0.5, 0)
+m.AnchorPoint = Vector2.new(0.5, 0.5)
 m.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 m.BackgroundTransparency = 0.2
 m.Active = true
-m.Draggable = true
 m.Parent = g
 local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0, 15); c2.Parent = m
 
--- МАСШТАБ (UIScale) - Делает меню маленьким на телефоне
 local uiScale = Instance.new("UIScale")
-uiScale.Scale = 0.6 -- 0.6 = 60% от оригинального размера (влезет на любой экран)
+uiScale.Scale = 0.6
 uiScale.Parent = m
 
--- Верхняя панель
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 40)
 topBar.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
@@ -45,7 +82,6 @@ topBar.BackgroundTransparency = 0.2
 topBar.Parent = m
 local cTop = Instance.new("UICorner"); cTop.CornerRadius = UDim.new(0, 15); cTop.Parent = topBar
 
--- Заголовок
 local t = Instance.new("TextLabel")
 t.Size = UDim2.new(1, -100, 1, 0)
 t.Position = UDim2.new(0, 20, 0, 0)
@@ -57,7 +93,6 @@ t.TextXAlignment = Enum.TextXAlignment.Left
 t.Font = Enum.Font.GothamBold
 t.Parent = topBar
 
--- Кнопка Свернуть (—)
 local minBtn = Instance.new("TextButton")
 minBtn.Size = UDim2.new(0, 30, 0, 30)
 minBtn.Position = UDim2.new(1, -75, 0, 5)
@@ -68,7 +103,6 @@ minBtn.TextScaled = true
 minBtn.Parent = topBar
 local cMin = Instance.new("UICorner"); cMin.CornerRadius = UDim.new(0, 8); cMin.Parent = minBtn
 
--- Кнопка Закрыть (X)
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 30, 0, 30)
 closeBtn.Position = UDim2.new(1, -40, 0, 5)
@@ -79,7 +113,6 @@ closeBtn.TextScaled = true
 closeBtn.Parent = topBar
 local cClose = Instance.new("UICorner"); cClose.CornerRadius = UDim.new(0, 8); cClose.Parent = closeBtn
 
--- ================= ОБЛАСТЬ ПРОКРУТКИ =================
 local scroll = Instance.new("ScrollingFrame")
 scroll.Size = UDim2.new(1, 0, 1, -40)
 scroll.Position = UDim2.new(0, 0, 0, 40)
@@ -111,7 +144,6 @@ end
 
 local y = 10
 
--- СКОРОСТЬ
 local speedBox = Instance.new("TextBox")
 speedBox.Size = UDim2.new(.9, 0, 0, 30)
 speedBox.Position = UDim2.new(.05, 0, 0, y)
@@ -146,7 +178,6 @@ B("Скорость: OFF", y, function(btn)
 end)
 y += 35
 
--- ИНФ-ДЖАМП
 B("Инф-джамп: OFF", y, function(btn)
     j = not j
     btn.Text = j and "Инф-джамп: ON" or "Инф-джамп: OFF"
@@ -161,7 +192,7 @@ U.JumpRequest:Connect(function()
     end
 end)
 
--- ПОЛЁТ
+-- ИСПРАВЛЕННЫЙ ПОЛЁТ
 B("Полёт: OFF", y, function(btn)
     f = not f
     btn.Text = f and "Полёт: ON" or "Полёт: OFF"
@@ -172,7 +203,12 @@ B("Полёт: OFF", y, function(btn)
     if not r or not h then return end
     
     if f then
-        h.PlatformStand = true
+        -- НЕ ВКЛЮЧАЕМ PlatformStand! Просто обнуляем скорость ходьбы, чтобы не мешала.
+        h.WalkSpeed = 0
+        h.JumpPower = 0
+        flyUpBtn.Visible = true
+        flyDownBtn.Visible = true
+        
         lv = Instance.new("LinearVelocity")
         lv.MaxForce = math.huge
         lv.VectorVelocity = Vector3.zero
@@ -182,20 +218,35 @@ B("Полёт: OFF", y, function(btn)
         
         fc = R.Heartbeat:Connect(function()
             if not f or not lv or not r.Parent then return end
+            
+            -- Берем направление от джойстика/WASD. Теперь это работает, т.к. нет PlatformStand!
             local d = h.MoveDirection
+            
+            -- Добавляем движение по вертикали с клавиатуры (ПК)
             if U:IsKeyDown(Enum.KeyCode.Space) then d += Vector3.new(0,1,0) end
             if U:IsKeyDown(Enum.KeyCode.LeftControl) then d -= Vector3.new(0,1,0) end
-            lv.VectorVelocity = d.Magnitude > 0 and d.Unit * fs or Vector3.zero
+            
+            -- Добавляем вертикаль с экранных кнопок (Телефон)
+            if flyY > 0 then d += Vector3.new(0,1,0) end
+            if flyY < 0 then d -= Vector3.new(0,1,0) end
+            
+            if d.Magnitude > 0 then
+                lv.VectorVelocity = d.Unit * fs
+            else
+                lv.VectorVelocity = Vector3.zero
+            end
         end)
     else
         if fc then fc:Disconnect() fc = nil end
         if lv then lv:Destroy() lv = nil end
-        if h then h.PlatformStand = false end
+        h.WalkSpeed = 16
+        h.JumpPower = 50
+        flyUpBtn.Visible = false
+        flyDownBtn.Visible = false
     end
 end)
 y += 35
 
--- ТЕЛЕПОРТЫ
 B("Телепорт в VOID", y, function()
     local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     if r then r.CFrame = CFrame.new(Vector3.new(0,-500,0)) end
@@ -216,7 +267,6 @@ B("Телепорт в ЦЕНТР", y, function()
 end)
 y += 35
 
--- АВТО-РЕСПАВН
 task.spawn(function()
     p.CharacterAdded:Connect(function(char)
         if autoRespawn then
@@ -234,7 +284,6 @@ B("Авто-респавн: OFF", y, function(btn)
 end)
 y += 35
 
--- ЦЕЛЬ (ФЛИНГ)
 local targetLabel = Instance.new("TextLabel")
 targetLabel.Size = UDim2.new(.9, 0, 0, 30)
 targetLabel.Position = UDim2.new(.05, 0, 0, y)
@@ -366,7 +415,6 @@ U.InputChanged:Connect(function(input)
     end
 end)
 
--- ================= ЛОГИКА КНОПОК =================
 minBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = false
@@ -407,22 +455,17 @@ U.InputChanged:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch and touches[input] then
         touches[input] = input.Position
         
-        -- Считаем количество пальцев на экране
         local touchList = {}
         for i, pos in pairs(touches) do
             table.insert(touchList, pos)
         end
         
-        -- Если нажато ровно 2 пальца
         if #touchList == 2 then
             local currentDistance = (touchList[1] - touchList[2]).Magnitude
             
             if lastDistance > 0 then
                 local delta = currentDistance - lastDistance
-                -- Меняем масштаб (0.005 - чувствительность)
                 local newScale = uiScale.Scale + (delta * 0.005)
-                
-                -- Ограничиваем размер (от 0.3 до 1.2), чтобы не сломать
                 uiScale.Scale = math.clamp(newScale, 0.3, 1.2)
             end
             lastDistance = currentDistance
