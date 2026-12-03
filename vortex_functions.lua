@@ -9,6 +9,7 @@ local autoRespawn = false
 local flingConn, targetPlayer = nil, nil
 local speedEnabled, targetSpeed, speedThread = false, 16, nil
 local flyY = 0
+local isFlinging = false -- Защита от повторного запуска
 
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967" 
@@ -348,35 +349,81 @@ B("Выбрать игрока", y, function()
 end)
 y += 35
 
--- ================= АГРЕССИВНЫЙ ФЛИНГ =================
+-- ================= РАБОЧИЙ ФЛИНГ (Телепорт + ФИЗИКА) =================
 B("Флинг: OFF", y, function(btn)
     if flingConn then
         flingConn:Disconnect() flingConn = nil
         btn.Text = "Флинг: OFF"
         btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+        isFlinging = false
         return
     end
+    
     if not targetPlayer or not targetPlayer.Character then
         btn.Text = "Цель мертва!"
         task.wait(1.5)
         btn.Text = "Флинг: OFF"
         return
     end
+    
     btn.Text = "Флинг: ON (" .. targetPlayer.DisplayName .. ")"
     btn.BackgroundColor3 = Color3.fromRGB(150,30,30)
+    isFlinging = true
     
-    -- Быстрый цикл флинга
-    flingConn = R.Heartbeat:Connect(function()
-        local myRoot = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-        local targetChar = targetPlayer.Character
-        local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+    -- Запускаем логику в отдельном потоке, чтобы не вешать меню
+    task.spawn(function()
+        local myChar = p.Character
+        local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
         
-        if myRoot and targetRoot then
-            -- Крутим цель и задаем дикую скорость во все стороны
-            targetRoot.CFrame = targetRoot.CFrame * CFrame.Angles(math.random(1, 10), math.random(1, 10), math.random(1, 10))
-            targetRoot.Velocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
-            targetRoot.RotVelocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
+        if not myRoot or not myHum then return end
+        
+        -- 1. Запоминаем изначальную позицию, чтобы потом вернуться (по желанию)
+        local oldCFrame = myRoot.CFrame
+        local oldSpeed = myHum.WalkSpeed
+        
+        -- 2. Телепортируемся прямо в цель
+        local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if targetRoot then
+            myRoot.CFrame = targetRoot.CFrame
         end
+        
+        -- 3. Начинаем безумное вращение и изменение скорости СВОЕГО персонажа
+        -- Это ломает физику и отбрасывает цель
+        local flingLoop = R.Heartbeat:Connect(function()
+            if not isFlinging or not myRoot or not myRoot.Parent then return end
+            
+            -- Каждый кадр даем себе огромную скорость во все стороны
+            myRoot.Velocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
+            myRoot.RotVelocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
+            
+            -- И резко крутим модель
+            myRoot.CFrame = myRoot.CFrame * CFrame.Angles(math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)))
+        end)
+        
+        -- Сохраняем соединение, чтобы можно было выключить
+        flingConn = flingLoop
+        
+        -- Ждем 1.5 секунды, чтобы цель точно улетела, и выключаем
+        task.wait(1.5)
+        
+        -- Останавливаем флинг
+        if flingLoop then flingLoop:Disconnect() end
+        isFlinging = false
+        
+        -- Возвращаем все на место
+        if myRoot and myRoot.Parent then
+            myRoot.Velocity = Vector3.zero
+            myRoot.RotVelocity = Vector3.zero
+            myRoot.CFrame = oldCFrame -- Возвращаемся на старое место
+        end
+        if myHum then
+            myHum.WalkSpeed = oldSpeed
+        end
+        
+        -- Обновляем кнопку
+        btn.Text = "Флинг: OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
     end)
 end, Color3.fromRGB(120,40,40))
 y += 45
@@ -412,60 +459,11 @@ U.InputChanged:Connect(function(input)
     end
 end)
 
--- ================= КНОПКИ "+" и "−" В ПРАВОМ НИЖНЕМ УГЛУ ЭКРАНА =================
-local zoomPlusBtn = Instance.new("TextButton")
-zoomPlusBtn.Size = UDim2.new(0, 45, 0, 45)
-zoomPlusBtn.Position = UDim2.new(1, -60, 1, -60)
-zoomPlusBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-zoomPlusBtn.BackgroundTransparency = 0.3
-zoomPlusBtn.Text = "+"
-zoomPlusBtn.TextColor3 = Color3.fromRGB(150, 200, 255)
-zoomPlusBtn.TextScaled = true
-zoomPlusBtn.Font = Enum.Font.GothamBold
-zoomPlusBtn.Parent = g
-local cPlus = Instance.new("UICorner"); cPlus.CornerRadius = UDim.new(1, 0); cPlus.Parent = zoomPlusBtn
-
-local zoomMinusBtn = Instance.new("TextButton")
-zoomMinusBtn.Size = UDim2.new(0, 45, 0, 45)
-zoomMinusBtn.Position = UDim2.new(1, -115, 1, -60)
-zoomMinusBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-zoomMinusBtn.BackgroundTransparency = 0.3
-zoomMinusBtn.Text = "−"
-zoomMinusBtn.TextColor3 = Color3.fromRGB(150, 200, 255)
-zoomMinusBtn.TextScaled = true
-zoomMinusBtn.Font = Enum.Font.GothamBold
-zoomMinusBtn.Parent = g
-local cMinus = Instance.new("UICorner"); cMinus.CornerRadius = UDim.new(1, 0); cMinus.Parent = zoomMinusBtn
-
-local zoomSpeed = 1.5
-local holdingPlus = false
-zoomPlusBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        holdingPlus = true
-        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then holdingPlus = false end end)
-    end
-end)
-
-local holdingMinus = false
-zoomMinusBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        holdingMinus = true
-        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then holdingMinus = false end end)
-    end
-end)
-
-R.Heartbeat:Connect(function()
-    if holdingPlus then uiScale.Scale = math.clamp(uiScale.Scale + (zoomSpeed * 0.01), 0.3, 1.2) end
-    if holdingMinus then uiScale.Scale = math.clamp(uiScale.Scale - (zoomSpeed * 0.01), 0.3, 1.2) end
-end)
-
 -- ================= ЛОГИКА КНОПОК =================
 minBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = false
     openBtn.Visible = true
-    zoomPlusBtn.Visible = false
-    zoomMinusBtn.Visible = false
 end)
 
 closeBtn.MouseButton1Click:Connect(function()
@@ -477,6 +475,4 @@ openBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = true
     openBtn.Visible = false
-    zoomPlusBtn.Visible = true
-    zoomMinusBtn.Visible = true
 end)
