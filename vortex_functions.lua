@@ -20,16 +20,22 @@ g.ResetOnSpawn = false
 g.IgnoreGuiInset = true
 g.Parent = pg
 
--- ================= ГЛАВНОЕ МЕНЮ (ШИРОКОЕ И НИЗКОЕ) =================
+-- ================= ГЛАВНОЕ МЕНЮ =================
 local m = Instance.new("Frame")
--- Делаем меню широким (550) и низким (320)
-m.Size = UDim2.new(0, 550, 0, 320)
-m.Position = UDim2.new(0.5, -275, 0.5, -160) -- Центрирование
+m.Size = UDim2.new(0, 550, 0, 320) -- Изначальный размер (широкий и низкий)
+m.Position = UDim2.new(0.5, 0, 0.5, 0) -- Центр экрана
+m.AnchorPoint = Vector2.new(0.5, 0.5) -- Точка привязки в центр (чтобы масштабировалось от центра)
 m.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 m.BackgroundTransparency = 0.2
 m.Active = true
+m.Draggable = true
 m.Parent = g
 local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0, 15); c2.Parent = m
+
+-- МАСШТАБ (UIScale) - Делает меню маленьким на телефоне
+local uiScale = Instance.new("UIScale")
+uiScale.Scale = 0.6 -- 0.6 = 60% от оригинального размера (влезет на любой экран)
+uiScale.Parent = m
 
 -- Верхняя панель
 local topBar = Instance.new("Frame")
@@ -329,21 +335,20 @@ B("Флинг: OFF", y, function(btn)
 end, Color3.fromRGB(120,40,40))
 y += 45
 
--- ================= КНОПКА "V" (ОТКРЫТИЕ МЕНЮ) =================
+-- ================= КНОПКА "V" =================
 local openBtn = Instance.new("TextButton")
-openBtn.Size = UDim2.new(0, 50, 0, 50) -- Размер кнопки
-openBtn.Position = UDim2.new(0, 20, 0, 20) -- Начальная позиция
+openBtn.Size = UDim2.new(0, 50, 0, 50)
+openBtn.Position = UDim2.new(0, 20, 0, 20)
 openBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 openBtn.BackgroundTransparency = 0.2
-openBtn.Text = "V" -- Большая английская буква V
+openBtn.Text = "V"
 openBtn.TextColor3 = Color3.fromRGB(150, 200, 255)
 openBtn.TextScaled = true
 openBtn.Font = Enum.Font.GothamBold
-openBtn.Visible = false -- Скрыта, пока меню открыто
+openBtn.Visible = false
 openBtn.Parent = g
-local cOpen = Instance.new("UICorner"); cOpen.CornerRadius = UDim.new(1, 0); cOpen.Parent = openBtn -- Круглая кнопка
+local cOpen = Instance.new("UICorner"); cOpen.CornerRadius = UDim.new(1, 0); cOpen.Parent = openBtn
 
--- Перетаскивание кнопки "V"
 local dragStart, startPos, dragging = nil, nil, false
 openBtn.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -354,7 +359,6 @@ end)
 U.InputChanged:Connect(function(input)
     if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
         local delta = input.Position - dragStart
-        -- Ограничиваем перемещение краями экрана
         local screenSize = workspace.CurrentCamera.ViewportSize
         local newX = math.clamp(startPos.X.Offset + delta.X, 0, screenSize.X - 50)
         local newY = math.clamp(startPos.Y.Offset + delta.Y, 0, screenSize.Y - 50)
@@ -362,7 +366,7 @@ U.InputChanged:Connect(function(input)
     end
 end)
 
--- ================= ЛОГИКА ОТКРЫТИЯ / ЗАКРЫТИЯ =================
+-- ================= ЛОГИКА КНОПОК =================
 minBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = false
@@ -378,4 +382,52 @@ openBtn.MouseButton1Click:Connect(function()
     clickSound:Play()
     m.Visible = true
     openBtn.Visible = false
+end)
+
+-- ================= ИЗМЕНЕНИЕ РАЗМЕРА ДВУМЯ ПАЛЬЦАМИ =================
+local touches = {}
+local lastDistance = 0
+
+U.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch then
+        touches[input] = input.Position
+    end
+end)
+
+U.InputEnded:Connect(function(input)
+    if touches[input] then
+        touches[input] = nil
+    end
+    if #touches < 2 then
+        lastDistance = 0
+    end
+end)
+
+U.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch and touches[input] then
+        touches[input] = input.Position
+        
+        -- Считаем количество пальцев на экране
+        local touchList = {}
+        for i, pos in pairs(touches) do
+            table.insert(touchList, pos)
+        end
+        
+        -- Если нажато ровно 2 пальца
+        if #touchList == 2 then
+            local currentDistance = (touchList[1] - touchList[2]).Magnitude
+            
+            if lastDistance > 0 then
+                local delta = currentDistance - lastDistance
+                -- Меняем масштаб (0.005 - чувствительность)
+                local newScale = uiScale.Scale + (delta * 0.005)
+                
+                -- Ограничиваем размер (от 0.3 до 1.2), чтобы не сломать
+                uiScale.Scale = math.clamp(newScale, 0.3, 1.2)
+            end
+            lastDistance = currentDistance
+        else
+            lastDistance = 0
+        end
+    end
 end)
