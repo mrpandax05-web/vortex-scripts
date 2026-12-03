@@ -301,6 +301,45 @@ B("Авто-респавн: OFF", y, function(btn)
 end)
 y += 35
 
+-- ================= INFINITE POWER (БЕСКОНЕЧНАЯ СИЛА) =================
+B("Infinite Power: OFF", y, function(btn)
+    if btn.Text == "Infinite Power: OFF" then
+        btn.Text = "Infinite Power: ON"
+        btn.BackgroundColor3 = Color3.fromRGB(30,150,30)
+        -- Устанавливаем атрибут Power в бесконечность (если он есть в игре)
+        local char = p.Character
+        if char then
+            local powerAttr = char:GetAttribute("Power")
+            if powerAttr ~= nil then
+                char:SetAttribute("Power", math.huge)
+            else
+                -- Если атрибута нет, пробуем найти через Humanoid или другие места
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    hum:SetAttribute("Power", math.huge)
+                end
+            end
+        end
+    else
+        btn.Text = "Infinite Power: OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+        -- Возвращаем нормальное значение (если возможно)
+        local char = p.Character
+        if char then
+            local powerAttr = char:GetAttribute("Power")
+            if powerAttr ~= nil then
+                char:SetAttribute("Power", 0)
+            else
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    hum:SetAttribute("Power", 0)
+                end
+            end
+        end
+    end
+end)
+y += 35
+
 local targetLabel = Instance.new("TextLabel")
 targetLabel.Size = UDim2.new(.9, 0, 0, 30)
 targetLabel.Position = UDim2.new(.05, 0, 0, y)
@@ -374,13 +413,13 @@ B("Выбрать игрока", y, function()
 end)
 y += 35
 
--- ================= БЕЗОПАСНЫЙ ФЛИНГ (Телепорт к цели и запуск её физики) =================
+-- ================= ИСПРАВЛЕННЫЙ РАБОЧИЙ ФЛИНГ =================
 B("Флинг: OFF", y, function(btn)
-    if flingConn then
-        flingConn:Disconnect() flingConn = nil
+    if isFlinging then
+        isFlinging = false
+        if flingConn then flingConn:Disconnect() flingConn = nil end
         btn.Text = "Флинг: OFF"
         btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
-        isFlinging = false
         return
     end
     
@@ -398,32 +437,87 @@ B("Флинг: OFF", y, function(btn)
     task.spawn(function()
         local myChar = p.Character
         local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-        local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+        local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+        local targetChar = targetPlayer.Character
+        local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
         
-        if not myRoot or not targetRoot then return end
+        if not (myChar and myRoot and myHum and targetChar and targetRoot) then
+            isFlinging = false
+            btn.Text = "Флинг: OFF"
+            btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+            return
+        end
         
-        -- Телепортируемся к цели
-        myRoot.CFrame = targetRoot.CFrame
+        -- 1. Сохраняем текущее состояние
+        local savedCFrame = myRoot.CFrame
+        local savedWalkSpeed = myHum.WalkSpeed
+        local savedJumpPower = myHum.JumpPower
         
-        -- Включаем безумное вращение для ЦЕЛИ (а не для себя)
+        -- 2. Делаем своего персонажа «невесомым», чтобы физика не мешала
+        local massBackup = {}
+        for _, v in ipairs(myChar:GetDescendants()) do
+            if v:IsA("BasePart") then
+                massBackup[v] = v.Massless
+                v.Massless = true
+                v.CanCollide = false
+            end
+        end
+        
+        -- 3. Телепортируемся прямо в цель
+        myRoot.CFrame = targetRoot.CFrame + Vector3.new(0, 0.5, 0)
+        myHum.WalkSpeed = 0
+        myHum.JumpPower = 0
+        
+        -- 4. Запускаем спам скорости и вращения для СВОЕГО персонажа
+        local BIG = 9e8
+        local startTime = tick()
+        local duration = 0.35
+        
         flingConn = R.Heartbeat:Connect(function()
-            local tRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-            if not isFlinging or not tRoot then return end
+            if not isFlinging or not myRoot or not myRoot.Parent then return end
+            if tick() - startTime > duration then
+                isFlinging = false
+                return
+            end
             
-            -- Применяем скорость только к цели
-            tRoot.Velocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
-            tRoot.RotVelocity = Vector3.new(math.random(-99999, 99999), math.random(-99999, 99999), math.random(-99999, 99999))
-            tRoot.CFrame = tRoot.CFrame * CFrame.Angles(math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)))
+            for _, v in ipairs(myChar:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.Velocity = Vector3.new(math.random(-BIG, BIG), BIG, math.random(-BIG, BIG))
+                    v.RotVelocity = Vector3.new(math.random(-BIG, BIG), math.random(-BIG, BIG), math.random(-BIG, BIG))
+                end
+            end
+            
+            -- Держим себя в цели, чтобы физика передавалась
+            if targetRoot and targetRoot.Parent then
+                myRoot.CFrame = targetRoot.CFrame + Vector3.new(0, 0.5, 0)
+            end
         end)
         
-        -- Ждем 1.5 секунды
-        task.wait(1.5)
+        -- 5. Ждём завершения и возвращаем всё обратно
+        task.wait(duration + 0.1)
         
-        -- Выключаем флинг
         if flingConn then flingConn:Disconnect() flingConn = nil end
         isFlinging = false
         
-        -- Кнопка возвращается в исходное состояние
+        -- Восстанавливаем массы и коллизии
+        for part, was in pairs(massBackup) do
+            if part.Parent then
+                part.Massless = was or false
+                part.CanCollide = true
+            end
+        end
+        
+        -- Возвращаем скорость, прыжок и позицию
+        if myHum and myHum.Parent then
+            myHum.WalkSpeed = savedWalkSpeed
+            myHum.JumpPower = savedJumpPower
+        end
+        if myRoot and myRoot.Parent then
+            myRoot.CFrame = savedCFrame
+            myRoot.Velocity = Vector3.zero
+            myRoot.RotVelocity = Vector3.zero
+        end
+        
         btn.Text = "Флинг: OFF"
         btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
     end)
