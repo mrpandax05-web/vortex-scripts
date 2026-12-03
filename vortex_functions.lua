@@ -7,40 +7,35 @@ function M:Init()
     local p = P.LocalPlayer
     local pg = p:WaitForChild("PlayerGui")
     
-    -- Переменные состояния
-    local f, j, fs, fc, lv = false, false, 50, nil, nil
-    local flingConn, targetPlayer = nil, nil
+    -- Состояния
+    local j, f, fs, fc, lv = false, false, 50, nil, nil
     local autoRespawn = false
+    local flingConn, targetPlayer = nil, nil
     
-    -- Универсальная функция создания UI с закруглением
+    -- СКОРОСТЬ
+    local speedEnabled = false
+    local targetSpeed = 16
+    local speedThread = nil
+
     local function makeUI(class, props, parent, cornerRadius)
         local obj = Instance.new(class)
         for k, v in pairs(props) do obj[k] = v end
         obj.Parent = parent
         if cornerRadius then
-            local c = Instance.new("UICorner")
-            c.CornerRadius = UDim.new(0, cornerRadius)
-            c.Parent = obj
+            local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, cornerRadius); c.Parent = obj
         end
         return obj
     end
 
-    -- Создание главного GUI
     local g = makeUI("ScreenGui", {Name="VortexAI", ResetOnSpawn=false}, pg)
-    
-    -- Кнопка "МЕНЮ" (перетаскиваемая)
     local openBtn = makeUI("TextButton", {Size=UDim2.new(0,70,0,40), Position=UDim2.new(0,10,0,10), BackgroundColor3=Color3.fromRGB(40,40,40), BackgroundTransparency=0.3, TextColor3=Color3.new(1,1,1), Text="МЕНЮ", TextScaled=true, Active=true}, g, 10)
     
-    -- Скрипт перетаскивания кнопки
+    -- Перетаскивание меню
     local dragStart, startPos, dragging = nil, nil, false
     openBtn.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = openBtn.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then dragging = false end
-            end)
+            dragging = true; dragStart = input.Position; startPos = openBtn.Position
+            input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
         end
     end)
     U.InputChanged:Connect(function(input)
@@ -50,35 +45,50 @@ function M:Init()
         end
     end)
 
-    -- Главное окно меню
     local m = makeUI("Frame", {Size=UDim2.new(0,320,0,600), Position=UDim2.new(.05,0,.1,0), BackgroundColor3=Color3.fromRGB(30,30,30), BackgroundTransparency=0.3, Active=true, Draggable=true}, g, 15)
-    local title = makeUI("TextLabel", {Size=UDim2.new(1,0,0,40), BackgroundColor3=Color3.fromRGB(50,50,50), BackgroundTransparency=0.3, Text="vortex ai", TextColor3=Color3.new(1,1,1), TextScaled=true}, m, 15)
+    makeUI("TextLabel", {Size=UDim2.new(1,0,0,40), BackgroundColor3=Color3.fromRGB(50,50,50), BackgroundTransparency=0.3, Text="vortex ai", TextColor3=Color3.new(1,1,1), TextScaled=true}, m, 15)
     
-    -- Функция создания кнопок
     local function B(text, y, callback, color) 
-        local b = makeUI("TextButton", {Size=UDim2.new(.9,0,0,35), Position=UDim2.new(.05,0,0,y), BackgroundColor3=color or Color3.fromRGB(60,60,60), BackgroundTransparency=0.4, TextColor3=Color3.new(1,1,1), Text=text, TextScaled=true}, m, 10)
+        local b = makeUI("TextButton", {Size=UDim2.new(.9,0,0,35), Position=UDim2.new(.05,0,0,y), BackgroundColor3=color or Color3.fromRGB(60,60,60), BackgroundTransparency=0.4, TextColor3=Color3.new(1,1,1), Text=text, TextScaled=true, Active=true}, m, 10)
         b.MouseButton1Click:Connect(callback) 
         return b 
     end
     
-    -- Поле ввода скорости
+    -- ================= СКОРОСТЬ (ЖЕЛЕЗОБЕТОННАЯ) =================
     local speedBox = makeUI("TextBox", {Size=UDim2.new(.9,0,0,30), Position=UDim2.new(.05,0,0,50), BackgroundColor3=Color3.fromRGB(50,50,50), BackgroundTransparency=0.4, TextColor3=Color3.new(1,1,1), Text="16"}, m, 8)
-    B("Применить скорость", 85, function() 
-        local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-        local v = tonumber(speedBox.Text)
-        if h and v then h.WalkSpeed = v end 
+    
+    local speedBtn = B("Скорость: OFF", 85, function() 
+        speedEnabled = not speedEnabled
+        
+        if speedEnabled then
+            targetSpeed = tonumber(speedBox.Text) or 16
+            speedBtn.Text = "Скорость: ON (" .. targetSpeed .. ")"
+            speedBtn.BackgroundColor3 = Color3.fromRGB(30,150,30)
+            
+            -- Цикл, который бьет по рукам сервера, возвращая скорость
+            speedThread = task.spawn(function()
+                while speedEnabled do
+                    local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+                    if h and h.WalkSpeed ~= targetSpeed then
+                        h.WalkSpeed = targetSpeed
+                    end
+                    task.wait() -- Ждем 1 кадр
+                end
+            end)
+        else
+            speedBtn.Text = "Скорость: OFF"
+            speedBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+            if speedThread then task.cancel(speedThread) speedThread = nil end
+            local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+            if h then h.WalkSpeed = 16 end -- Сброс на стандарт
+        end
     end)
     
-    -- ИНФ-ДЖАМП
+    -- ================= ИНФ-ДЖАМП =================
     local ib = B("Инф-джамп: OFF", 125, function() 
         j = not j 
-        if j then
-            ib.Text = "Инф-джамп: ON"
-            ib.BackgroundColor3 = Color3.fromRGB(30,150,30) -- Зеленый
-        else
-            ib.Text = "Инф-джамп: OFF"
-            ib.BackgroundColor3 = Color3.fromRGB(60,60,60) -- Серый
-        end
+        ib.Text = j and "Инф-джамп: ON" or "Инф-джамп: OFF"
+        ib.BackgroundColor3 = j and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
     end)
     U.JumpRequest:Connect(function() 
         if j and p.Character then 
@@ -87,41 +97,31 @@ function M:Init()
         end 
     end)
     
-    -- ПОЛЁТ
+    -- ================= ПОЛЁТ =================
     local fb = B("Полёт: OFF", 165, function() 
         f = not f 
-        if f then
-            fb.Text = "Полёт: ON"
-            fb.BackgroundColor3 = Color3.fromRGB(30,150,30)
-        else
-            fb.Text = "Полёт: OFF"
-            fb.BackgroundColor3 = Color3.fromRGB(60,60,60)
-        end
+        fb.Text = f and "Полёт: ON" or "Полёт: OFF"
+        fb.BackgroundColor3 = f and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
         
         local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart") 
         local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
         if not r or not h then return end 
         
         if f then 
+            h.PlatformStand = true 
             lv = Instance.new("LinearVelocity") 
             lv.MaxForce = math.huge 
             lv.VectorVelocity = Vector3.zero 
             lv.Parent = r 
             local att = Instance.new("Attachment", r)
             lv.Attachment0 = att
-            h.PlatformStand = true 
             
             fc = R.Heartbeat:Connect(function() 
                 if not f or not lv or not r.Parent then return end 
                 local d = h.MoveDirection 
                 if U:IsKeyDown(Enum.KeyCode.Space) then d += Vector3.new(0,1,0) end 
                 if U:IsKeyDown(Enum.KeyCode.LeftControl) then d -= Vector3.new(0,1,0) end 
-                
-                if d.Magnitude > 0 then
-                    lv.VectorVelocity = d.Unit * fs 
-                else
-                    lv.VectorVelocity = Vector3.zero 
-                end
+                lv.VectorVelocity = d.Magnitude > 0 and d.Unit * fs or Vector3.zero
             end) 
         else 
             if fc then fc:Disconnect() fc = nil end 
@@ -130,7 +130,7 @@ function M:Init()
         end 
     end)
     
-    -- Телепорты
+    -- ================= ТЕЛЕПОРТЫ =================
     local y = 205 
     B("Телепорт в VOID", y, function() 
         local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart") 
@@ -143,7 +143,7 @@ function M:Init()
     end) 
     y += 45
 
-    -- АВТО-РЕСПАВН
+    -- ================= АВТО-РЕСПАВН =================
     task.spawn(function()
         p.CharacterAdded:Connect(function(char)
             if autoRespawn then
@@ -154,20 +154,14 @@ function M:Init()
             end
         end)
     end)
-    
     local arBtn = B("Авто-респавн: OFF", y, function()
         autoRespawn = not autoRespawn
-        if autoRespawn then
-            arBtn.Text = "Авто-респавн: ON"
-            arBtn.BackgroundColor3 = Color3.fromRGB(30,150,30)
-        else
-            arBtn.Text = "Авто-респавн: OFF"
-            arBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
-        end
+        arBtn.Text = autoRespawn and "Авто-респавн: ON" or "Авто-респавн: OFF"
+        arBtn.BackgroundColor3 = autoRespawn and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
     end)
     y += 45
 
-    -- Выбор цели (Флинг)
+    -- ================= ФЛИНГ =================
     local targetLabel = makeUI("TextLabel", {Size=UDim2.new(.9,0,0,30), Position=UDim2.new(.05,0,0,y), BackgroundColor3=Color3.fromRGB(40,40,40), BackgroundTransparency=0.4, TextColor3=Color3.new(1,1,1), Text="Цель: не выбрана", TextScaled=true}, m, 8)
     y += 40
 
@@ -177,40 +171,21 @@ function M:Init()
         
         local scroll = makeUI("ScrollingFrame", {Size=UDim2.new(1,0,0.85,-40), Position=UDim2.new(0,0,0,40), BackgroundTransparency=1, ScrollBarThickness=5}, listGui)
         local yPos = 5
-        
         for _, plr in ipairs(P:GetPlayers()) do
             if plr ~= p then
                 local btn = makeUI("TextButton", {Size=UDim2.new(0.9,0,0,35), Position=UDim2.new(0.05,0,0,yPos), BackgroundColor3=Color3.fromRGB(60,60,60), BackgroundTransparency=0.4, Text=plr.DisplayName.." (@"..plr.Name..")", TextColor3=Color3.new(1,1,1), TextScaled=true}, scroll, 8)
-                btn.MouseButton1Click:Connect(function()
-                    targetPlayer = plr 
-                    targetLabel.Text = "Цель: " .. plr.DisplayName 
-                    listGui:Destroy() 
-                end)
+                btn.MouseButton1Click:Connect(function() targetPlayer = plr targetLabel.Text = "Цель: " .. plr.DisplayName listGui:Destroy() end)
                 yPos += 40
             end
         end
-        
         local closeBtn = makeUI("TextButton", {Size=UDim2.new(0.3,0,0,30), Position=UDim2.new(0.35,0,1,-35), BackgroundColor3=Color3.fromRGB(150,40,40), Text="Закрыть", TextColor3=Color3.new(1,1,1)}, listGui, 8)
         closeBtn.MouseButton1Click:Connect(function() listGui:Destroy() end)
     end)
     y += 45
 
-    -- ФЛИНГ
     local flingBtn = B("Флинг: OFF", y, function()
-        if flingConn then 
-            flingConn:Disconnect() 
-            flingConn = nil 
-            flingBtn.Text = "Флинг: OFF" 
-            flingBtn.BackgroundColor3 = Color3.fromRGB(60,60,60) 
-            return 
-        end
-        
-        if not targetPlayer or not targetPlayer.Character then 
-            flingBtn.Text = "Цель мертва/не выбрана!" 
-            task.wait(1.5) 
-            flingBtn.Text = "Флинг: OFF" 
-            return 
-        end
+        if flingConn then flingConn:Disconnect() flingConn = nil flingBtn.Text = "Флинг: OFF" flingBtn.BackgroundColor3 = Color3.fromRGB(60,60,60) return end
+        if not targetPlayer or not targetPlayer.Character then flingBtn.Text = "Цель мертва!" task.wait(1.5) flingBtn.Text = "Флинг: OFF" return end
         
         flingBtn.Text = "Флинг: ON (" .. targetPlayer.DisplayName .. ")" 
         flingBtn.BackgroundColor3 = Color3.fromRGB(150,30,30)
@@ -218,11 +193,9 @@ function M:Init()
         flingConn = R.Heartbeat:Connect(function()
             local myRoot = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
             local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-            if myRoot and targetRoot then
-                if (myRoot.Position - targetRoot.Position).Magnitude < 5 then
-                    targetRoot.CFrame = myRoot.CFrame * CFrame.new(0, -3, 0)
-                    targetRoot.Velocity = Vector3.new(0, -1000, 0)
-                end
+            if myRoot and targetRoot and (myRoot.Position - targetRoot.Position).Magnitude < 5 then
+                targetRoot.CFrame = myRoot.CFrame * CFrame.new(0, -3, 0)
+                targetRoot.Velocity = Vector3.new(0, -1000, 0)
             end
         end)
     end, Color3.fromRGB(120, 40, 40))
@@ -230,13 +203,8 @@ function M:Init()
     
     B("Закрыть меню", y, function() g:Destroy() end)
     
-    -- Переключение меню
     openBtn.MouseButton1Click:Connect(function() m.Visible = not m.Visible end)
-    U.InputBegan:Connect(function(i, t) 
-        if not t and i.KeyCode == Enum.KeyCode.K then 
-            m.Visible = not m.Visible 
-        end 
-    end)
+    U.InputBegan:Connect(function(i, t) if not t and i.KeyCode == Enum.KeyCode.K then m.Visible = not m.Visible end end)
 end
 
 return M
