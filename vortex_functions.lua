@@ -1,4 +1,4 @@
-[03.12.2026 11:22] MR.PANDA: local M = {}
+local M = {}
 
 function M:Init()
     local P,U,R=game:GetService("Players"),game:GetService("UserInputService"),game:GetService("RunService")
@@ -41,6 +41,7 @@ function M:Init()
         arBtn.BackgroundColor3 = autoRespawn and Color3.fromRGB(30,150,30) or Color3.fromRGB(70,70,70)
     end)
     y += 45
+
     -- ФЛИНГ
     local flingBox=Instance.new("TextBox") flingBox.Size=UDim2.new(.9,0,0,30) flingBox.Position=UDim2.new(.05,0,0,y+10) flingBox.BackgroundColor3=Color3.fromRGB(50,50,50) flingBox.TextColor3=Color3.new(1,1,1) flingBox.PlaceholderText="Ник игрока для флинга" flingBox.Parent=m
     local flingBtn=B("Включить флинг (найди цель)", y+50, function()
