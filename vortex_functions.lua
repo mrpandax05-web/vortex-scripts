@@ -201,7 +201,7 @@ B("Скорость: OFF", y, function(btn)
 end)
 y += 35
 
--- ================= ИНФИНИТ ДЖАМП (ПЛАТФОРМА ПОД НОГАМИ) =================
+-- ================= ИНФИНИТ ДЖАМП (С УВЕЛИЧЕННОЙ ПЛАТФОРМОЙ) =================
 B("Инф-джамп: OFF", y, function(btn)
     j = not j
     btn.Text = j and "Инф-джамп: ON" or "Инф-джамп: OFF"
@@ -215,10 +215,10 @@ U.JumpRequest:Connect(function()
         local r = p.Character:FindFirstChild("HumanoidRootPart")
         
         if h and r then
-            -- 1. Создаем невидимую платформу прямо под ногами
+            -- 1. Создаем большую невидимую платформу прямо под ногами
             local plat = Instance.new("Part")
-            plat.Size = Vector3.new(5, 1, 5)
-            plat.CFrame = r.CFrame * CFrame.new(0, -3.5, 0) -- Чуть ниже ног
+            plat.Size = Vector3.new(10, 2, 10) -- Увеличили размер (было 5, 1, 5)
+            plat.CFrame = r.CFrame * CFrame.new(0, -3.5, 0) 
             plat.Anchored = true
             plat.CanCollide = true
             plat.Transparency = 1
@@ -226,10 +226,10 @@ U.JumpRequest:Connect(function()
             
             -- 2. Заставляем персонажа прыгнуть
             h:ChangeState(Enum.HumanoidStateType.Jumping)
-            r.Velocity = Vector3.new(r.Velocity.X, 50, r.Velocity.Z) -- Даем толчок вверх
+            r.Velocity = Vector3.new(r.Velocity.X, 60, r.Velocity.Z) -- Чуть сильнее толчок вверх
             
-            -- 3. Удаляем платформу через мгновение, чтобы она не мешала
-            task.delay(0.1, function()
+            -- 3. Удаляем платформу через 0.4 секунды (было 0.1)
+            task.delay(0.4, function()
                 if plat then plat:Destroy() end
             end)
         end
@@ -393,7 +393,7 @@ B("Выбрать игрока", y, function()
 end)
 y += 35
 
--- ================= БЕЗОПАСНЫЙ ФЛИНГ (БЕЗ СМЕРТИ В ПУСТОТЕ) =================
+-- ================= БЕЗОПАСНЫЙ ФЛИНГ =================
 B("Флинг: OFF", y, function(btn)
     if isFlinging then
         isFlinging = false
@@ -421,33 +421,26 @@ B("Флинг: OFF", y, function(btn)
         
         if not (myChar and myRoot and myHum) then return end
         
-        -- Сохраняем изначальную позицию
         local savedCFrame = myRoot.CFrame
-        
-        -- Временно отключаем смерть, чтобы ты не умер от падения
-        myHum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+        myHum:SetStateEnabled(Enum.HumanoidStateType.Dead, false) -- Отключаем смерть
         
         flingConn = R.Heartbeat:Connect(function()
             local tRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
             if not isFlinging or not tRoot then return end
             
-            -- Привязываем СЕБЯ к цели (телепортируемся к ней каждый кадр)
-            myRoot.CFrame = tRoot.CFrame * CFrame.new(0, 2, 0)
+            myRoot.CFrame = tRoot.CFrame * CFrame.new(0, 2, 0) -- Держимся за цель
             
-            -- Ломаем физику ТОЛЬКО у цели
             tRoot.CFrame = tRoot.CFrame * CFrame.Angles(math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)))
             tRoot.Velocity = Vector3.new(math.random(-999999, 999999), math.random(-999999, 999999), math.random(-999999, 999999))
             tRoot.RotVelocity = Vector3.new(math.random(-999999, 999999), math.random(-999999, 999999), math.random(-999999, 999999))
         end)
         
-        -- Флинг работает 1.2 секунды
         task.wait(1.2)
         
         if flingConn then flingConn:Disconnect() flingConn = nil end
         isFlinging = false
         
-        -- Возвращаем смерть и телепортируем тебя обратно на то место, где ты стоял
-        myHum:SetStateEnabled(Enum.HumanoidStateType.Dead, true)
+        myHum:SetStateEnabled(Enum.HumanoidStateType.Dead, true) -- Включаем смерть обратно
         if myRoot and myRoot.Parent then
             myRoot.CFrame = savedCFrame
             myRoot.Velocity = Vector3.zero
