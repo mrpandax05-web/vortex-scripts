@@ -1,6 +1,6 @@
 -- ============================================================
 -- VORTEX AI — ФУНКЦИИ (модуль для GitHub release)
--- Загрузка: loadstring(game:HttpGet("URL"))()
+-- Мобильная адаптация + сворачивание в круглую кнопку V
 -- ============================================================
 
 local P = game:GetService("Players")
@@ -14,13 +14,15 @@ local j, f, fs, fc, lv = false, false, 50, nil, nil
 local autoRespawn = false
 local flingConn, targetPlayer = nil, nil
 local speedEnabled, targetSpeed, speedThread = false, 16, nil
-local flyY = 0
+local flyY, flyX, flyZ = 0, 0, 0
 local isFlinging = false
 
 local holdingJump = false
 local jumpPower = 50
 local infJumpEnabled = false
 local infJumpConn = nil
+
+local isMobile = U.TouchEnabled and not U.KeyboardEnabled
 
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967"
@@ -35,45 +37,49 @@ g.Parent = pg
 
 -- ================= КНОПКИ ПОЛЕТА (ТЕЛЕФОН) =================
 local flyUpBtn = Instance.new("TextButton")
-flyUpBtn.Size = UDim2.new(0, 50, 0, 50)
-flyUpBtn.Position = UDim2.new(1, -120, 1, -150)
+flyUpBtn.Size = UDim2.new(0, 60, 0, 60)
+flyUpBtn.Position = UDim2.new(1, -140, 1, -220)
 flyUpBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
-flyUpBtn.BackgroundTransparency = 0.5
+flyUpBtn.BackgroundTransparency = 0.4
 flyUpBtn.Text = "↑"
 flyUpBtn.TextColor3 = Color3.new(1,1,1)
 flyUpBtn.TextScaled = true
 flyUpBtn.Visible = false
 flyUpBtn.Parent = g
-local cUp = Instance.new("UICorner"); cUp.CornerRadius = UDim.new(0, 10); cUp.Parent = flyUpBtn
+local cUp = Instance.new("UICorner"); cUp.CornerRadius = UDim.new(0, 15); cUp.Parent = flyUpBtn
 
 local flyDownBtn = Instance.new("TextButton")
-flyDownBtn.Size = UDim2.new(0, 50, 0, 50)
-flyDownBtn.Position = UDim2.new(1, -120, 1, -90)
+flyDownBtn.Size = UDim2.new(0, 60, 0, 60)
+flyDownBtn.Position = UDim2.new(1, -140, 1, -150)
 flyDownBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
-flyDownBtn.BackgroundTransparency = 0.5
+flyDownBtn.BackgroundTransparency = 0.4
 flyDownBtn.Text = "↓"
 flyDownBtn.TextColor3 = Color3.new(1,1,1)
 flyDownBtn.TextScaled = true
 flyDownBtn.Visible = false
 flyDownBtn.Parent = g
-local cDown = Instance.new("UICorner"); cDown.CornerRadius = UDim.new(0, 10); cDown.Parent = flyDownBtn
+local cDown = Instance.new("UICorner"); cDown.CornerRadius = UDim.new(0, 15); cDown.Parent = flyDownBtn
 
-flyUpBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = 1 end
-end)
-flyUpBtn.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = 0 end
-end)
-flyDownBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = -1 end
-end)
-flyDownBtn.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyY = 0 end
-end)
+-- Кнопки вверх/вниз (тач + мышь)
+local function bindHold(btn, onStart, onEnd)
+    btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            onStart()
+        end
+    end)
+    btn.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            onEnd()
+        end
+    end)
+end
+
+bindHold(flyUpBtn, function() flyY = 1 end, function() flyY = 0 end)
+bindHold(flyDownBtn, function() flyY = -1 end, function() flyY = 0 end)
 
 -- ================= ГЛАВНОЕ МЕНЮ =================
 local m = Instance.new("Frame")
-m.Size = UDim2.new(0, 550, 0, 350)
+m.Size = UDim2.new(0, 550, 0, 400)
 m.Position = UDim2.new(0.5, 0, 0.5, 0)
 m.AnchorPoint = Vector2.new(0.5, 0.5)
 m.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
@@ -83,7 +89,7 @@ m.Parent = g
 local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0, 15); c2.Parent = m
 
 local uiScale = Instance.new("UIScale")
-uiScale.Scale = 0.6
+uiScale.Scale = isMobile and 0.85 or 0.6
 uiScale.Parent = m
 
 local topBar = Instance.new("Frame")
@@ -93,6 +99,7 @@ topBar.BackgroundTransparency = 0.2
 topBar.Parent = m
 local cTop = Instance.new("UICorner"); cTop.CornerRadius = UDim.new(0, 15); cTop.Parent = topBar
 
+-- Драг меню (мышь + тач)
 local dragToggle, dragStart, startPos, dragInput = nil, nil, nil, nil
 local function updateInput(input)
     local delta = input.Position - dragStart
@@ -117,7 +124,7 @@ U.InputChanged:Connect(function(input)
 end)
 
 local t = Instance.new("TextLabel")
-t.Size = UDim2.new(1, -100, 1, 0)
+t.Size = UDim2.new(1, -110, 1, 0)
 t.Position = UDim2.new(0, 20, 0, 0)
 t.BackgroundTransparency = 1
 t.Text = "VORTEX AI"
@@ -128,8 +135,8 @@ t.Font = Enum.Font.GothamBold
 t.Parent = topBar
 
 local minBtn = Instance.new("TextButton")
-minBtn.Size = UDim2.new(0, 30, 0, 30)
-minBtn.Position = UDim2.new(1, -75, 0, 5)
+minBtn.Size = UDim2.new(0, 34, 0, 34)
+minBtn.Position = UDim2.new(1, -85, 0, 3)
 minBtn.BackgroundColor3 = Color3.fromRGB(200, 150, 50)
 minBtn.Text = " - "
 minBtn.TextColor3 = Color3.new(1,1,1)
@@ -138,8 +145,8 @@ minBtn.Parent = topBar
 local cMin = Instance.new("UICorner"); cMin.CornerRadius = UDim.new(0, 8); cMin.Parent = minBtn
 
 local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 30, 0, 30)
-closeBtn.Position = UDim2.new(1, -40, 0, 5)
+closeBtn.Size = UDim2.new(0, 34, 0, 34)
+closeBtn.Position = UDim2.new(1, -45, 0, 3)
 closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
 closeBtn.Text = "X"
 closeBtn.TextColor3 = Color3.new(1,1,1)
@@ -151,15 +158,65 @@ local scroll = Instance.new("ScrollingFrame")
 scroll.Size = UDim2.new(1, 0, 1, -40)
 scroll.Position = UDim2.new(0, 0, 0, 40)
 scroll.BackgroundTransparency = 1
-scroll.ScrollBarThickness = 4
+scroll.ScrollBarThickness = 6
 scroll.ScrollBarImageColor3 = Color3.fromRGB(150, 200, 255)
 scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 scroll.Parent = m
+
+-- ================= КНОПКА-СВЁРТОК "V" =================
+local miniBtn = Instance.new("TextButton")
+miniBtn.Size = UDim2.new(0, 60, 0, 60)
+miniBtn.Position = UDim2.new(0, 20, 0, 100)
+miniBtn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+miniBtn.BackgroundTransparency = 0.15
+miniBtn.Text = "V"
+miniBtn.TextColor3 = Color3.fromRGB(60, 140, 255)
+miniBtn.TextScaled = true
+miniBtn.Font = Enum.Font.GothamBold
+miniBtn.Visible = false
+miniBtn.Active = true
+miniBtn.Parent = g
+local cMini = Instance.new("UICorner"); cMini.CornerRadius = UDim.new(1, 0); cMini.Parent = miniBtn
+
+local miniStroke = Instance.new("UIStroke")
+miniStroke.Color = Color3.fromRGB(60, 140, 255)
+miniStroke.Thickness = 2
+miniStroke.Transparency = 0.3
+miniStroke.Parent = miniBtn
+
+-- Драг мини-кнопки (мышь + тач)
+local miniDrag, miniStart, miniStartPos = false, nil, nil
+miniBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        miniDrag = true
+        miniStart = input.Position
+        miniStartPos = miniBtn.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                miniDrag = false
+            end
+        end)
+    end
+end)
+U.InputChanged:Connect(function(input)
+    if miniDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - miniStart
+        miniBtn.Position = UDim2.new(miniStartPos.X.Scale, miniStartPos.X.Offset + delta.X, miniStartPos.Y.Scale, miniStartPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Клик по мини-кнопке — развернуть меню
+miniBtn.MouseButton1Click:Connect(function()
+    miniBtn.Visible = false
+    m.Visible = true
+    clickSound:Play()
+end)
 
 -- ================= ФУНКЦИЯ КНОПКИ =================
 local function B(text, y, callback, color)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(.9, 0, 0, 30)
+    b.Size = UDim2.new(.9, 0, 0, isMobile and 40 or 30)
     b.Position = UDim2.new(.05, 0, 0, y)
     b.BackgroundColor3 = color or Color3.fromRGB(45, 45, 45)
     b.BackgroundTransparency = 0.2
@@ -183,8 +240,8 @@ end
 local function notify(text, duration)
     duration = duration or 2
     local n = Instance.new("TextLabel")
-    n.Size = UDim2.new(0, 250, 0, 40)
-    n.Position = UDim2.new(0.5, -125, 0, 20)
+    n.Size = UDim2.new(0, 260, 0, 40)
+    n.Position = UDim2.new(0.5, -130, 0, 20)
     n.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
     n.BackgroundTransparency = 0.2
     n.Text = text
@@ -203,7 +260,7 @@ local function notify(text, duration)
     end)
 end
 
--- ================= ТОГГЛ КНОПКИ =================
+-- ================= ТОГГЛ =================
 local function setToggle(btn, state, baseText)
     btn.BackgroundColor3 = state and Color3.fromRGB(60, 180, 90) or Color3.fromRGB(45, 45, 45)
     btn.Text = (state and "✔ " or "") .. (baseText or btn.Text:gsub("✔ ", ""))
@@ -278,7 +335,7 @@ local function toggleSpeed()
     end
 end
 
--- ================= INF JUMP (БЕЗ ПРОВЕРКИ ЗЕМЛИ) =================
+-- ================= INF JUMP =================
 local function toggleInfJump(state)
     infJumpEnabled = state
     if infJumpConn then
@@ -305,48 +362,58 @@ local function toggleInfJump(state)
     end
 end
 
--- ================= FLY =================
+-- ================= FLY (С ДЖОЙСТИКОМ) =================
+local flyBV, flyConn = nil, nil
+
 local function toggleFly(state)
     f = state
     local char = p.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
+
     if f then
         flyUpBtn.Visible = true
         flyDownBtn.Visible = true
         if hrp then
-            local bg = Instance.new("BodyVelocity")
-            bg.Name = "FlyBV"
-            bg.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-            bg.Velocity = Vector3.zero
-            bg.Parent = hrp
+            flyBV = Instance.new("BodyVelocity")
+            flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+            flyBV.Velocity = Vector3.zero
+            flyBV.Parent = hrp
         end
         if hum then hum.PlatformStand = true end
-        notify("Fly: ВКЛ")
+        notify("Fly: ВКЛ (джойстик для движения)")
+
+        if flyConn then flyConn:Disconnect() end
+        flyConn = R.Heartbeat:Connect(function()
+            if not f then return end
+            local c = p.Character
+            local h = c and c:FindFirstChild("HumanoidRootPart")
+            if not h or not flyBV then return end
+
+            -- Направление от джойстика (MoveDirection)
+            local hum2 = c:FindFirstChildOfClass("Humanoid")
+            local dir = hum2 and hum2.MoveDirection or Vector3.zero
+            local cam = workspace.CurrentCamera
+            local camCF = cam and cam.CFrame or CFrame.new()
+
+            -- Движение по камере: вперёд/назад/в стороны + вверх/вниз
+            local move = camCF.LookVector * dir.Z + camCF.RightVector * dir.X
+            move = Vector3.new(move.X, 0, move.Z).Unit * (dir.Magnitude > 0 and fs or 0)
+            flyBV.Velocity = Vector3.new(move.X, flyY * fs, move.Z)
+        end)
     else
         flyUpBtn.Visible = false
         flyDownBtn.Visible = false
+        if flyConn then flyConn:Disconnect(); flyConn = nil end
+        if flyBV then flyBV:Destroy(); flyBV = nil end
         if hrp then
-            local bv = hrp:FindFirstChild("FlyBV")
+            local bv = hrp:FindFirstChildOfClass("BodyVelocity")
             if bv then bv:Destroy() end
         end
         if hum then hum.PlatformStand = false end
         notify("Fly: ВЫКЛ")
     end
 end
-
-R.Heartbeat:Connect(function()
-    if f then
-        local char = p.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            local bv = hrp:FindFirstChild("FlyBV")
-            if bv then
-                bv.Velocity = Vector3.new(0, flyY * fs, 0)
-            end
-        end
-    end
-end)
 
 -- ================= АВТО-РЕСПАВН =================
 local function toggleAutoRespawn(state)
@@ -369,42 +436,25 @@ local function toggleAutoRespawn(state)
     end
 end
 
--- ================= ЦЕЛЬ (ИГРОК) =================
-local function setTarget(name)
-    targetPlayer = nil
-    for _, plr in ipairs(P:GetPlayers()) do
-        if plr.Name:lower():find(name:lower()) then
-            targetPlayer = plr
-            notify("Цель: " .. plr.Name)
-            return
-        end
-    end
-    notify("Игрок не найден: " .. name)
-end
+-- ================= КНОПКИ =================
+local btnFly = B("🚀 Fly: ВКЛ/ВЫКЛ", 10, function() toggleFly(not f) end)
+local btnFling = B("🌀 Fling (ближайший)", 50, function() local tgt = getNearestPlayer(); if tgt then startFling(tgt) end end)
+local btnStop = B("🛑 Stop Fling", 90, function() stopFling() end)
+local btnSpeed = B("⚡ Speed Hack: ВКЛ/ВЫКЛ", 130, function() toggleSpeed() end)
+local btnJump = B("🦘 Inf Jump: ВКЛ/ВЫКЛ", 170, function() toggleInfJump(not infJumpEnabled) end)
+local btnRespawn = B("💀 Auto Respawn: ВКЛ/ВЫКЛ", 210, function() toggleAutoRespawn(not autoRespawn) end)
+local btnTarget = B("🎯 Fling ближайшему", 250, function() local tgt = getNearestPlayer(); if tgt then startFling(tgt) end end)
 
--- ================= КНОПКИ МЕНЮ =================
-B("🚀 Fly: ВКЛ/ВЫКЛ", 10, function() toggleFly(not f) end)
-B("🌀 Fling (ближайший)", 50, function() local tgt = getNearestPlayer(); if tgt then startFling(tgt) end end)
-B("🛑 Stop Fling", 90, function() stopFling() end)
-B("⚡ Speed Hack: ВКЛ/ВЫКЛ", 130, function() toggleSpeed() end)
-B("🦘 Inf Jump: ВКЛ/ВЫКЛ", 170, function() toggleInfJump(not infJumpEnabled) end)
-B("💀 Auto Respawn: ВКЛ/ВЫКЛ", 210, function() toggleAutoRespawn(not autoRespawn) end)
-B("🎯 Fling ближайшему", 250, function() local tgt = getNearestPlayer(); if tgt then startFling(tgt) end end)
-B("🔗 Fling по имени", 290, function()
-    -- В реальном скрипте лучше через TextBox, но здесь простой пример
-    local name = "Player1" -- замени на ввод
-    setTarget(name)
-    if targetPlayer then startFling(targetPlayer) end
-end)
-
--- ================= СВОРАЧИВАНИЕ / ЗАКРЫТИЕ =================
-local minimized = false
+-- ================= СВОРАЧИВАНИЕ =================
 minBtn.MouseButton1Click:Connect(function()
-    minimized = not minimized
-    m.Size = minimized and UDim2.new(0, 550, 0, 40) or UDim2.new(0, 550, 0, 350)
+    clickSound:Play()
+    m.Visible = false
+    miniBtn.Visible = true
 end)
+
 closeBtn.MouseButton1Click:Connect(function()
+    clickSound:Play()
     g:Destroy()
 end)
 
-notify("Vortex AI загружен")
+notify("Vortex AI загружен" .. (isMobile and " (Mobile)" or ""))
