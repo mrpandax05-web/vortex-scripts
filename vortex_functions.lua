@@ -201,7 +201,6 @@ B("Скорость: OFF", y, function(btn)
 end)
 y += 35
 
--- ================= ИНФИНИТ ДЖАМП (С УВЕЛИЧЕННОЙ ПЛАТФОРМОЙ) =================
 B("Инф-джамп: OFF", y, function(btn)
     j = not j
     btn.Text = j and "Инф-джамп: ON" or "Инф-джамп: OFF"
@@ -215,20 +214,17 @@ U.JumpRequest:Connect(function()
         local r = p.Character:FindFirstChild("HumanoidRootPart")
         
         if h and r then
-            -- 1. Создаем большую невидимую платформу прямо под ногами
             local plat = Instance.new("Part")
-            plat.Size = Vector3.new(10, 2, 10) -- Увеличили размер (было 5, 1, 5)
+            plat.Size = Vector3.new(10, 2, 10)
             plat.CFrame = r.CFrame * CFrame.new(0, -3.5, 0) 
             plat.Anchored = true
             plat.CanCollide = true
             plat.Transparency = 1
             plat.Parent = workspace
             
-            -- 2. Заставляем персонажа прыгнуть
             h:ChangeState(Enum.HumanoidStateType.Jumping)
-            r.Velocity = Vector3.new(r.Velocity.X, 60, r.Velocity.Z) -- Чуть сильнее толчок вверх
+            r.Velocity = Vector3.new(r.Velocity.X, 60, r.Velocity.Z)
             
-            -- 3. Удаляем платформу через 0.4 секунды (было 0.1)
             task.delay(0.4, function()
                 if plat then plat:Destroy() end
             end)
@@ -393,11 +389,10 @@ B("Выбрать игрока", y, function()
 end)
 y += 35
 
--- ================= БЕЗОПАСНЫЙ ФЛИНГ =================
+-- ================= НОВЫЙ РАБОЧИЙ ФЛИНГ (SkidFling) =================
 B("Флинг: OFF", y, function(btn)
     if isFlinging then
         isFlinging = false
-        if flingConn then flingConn:Disconnect() flingConn = nil end
         btn.Text = "Флинг: OFF"
         btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
         return
@@ -414,39 +409,93 @@ B("Флинг: OFF", y, function(btn)
     btn.BackgroundColor3 = Color3.fromRGB(150,30,30)
     isFlinging = true
     
+    -- Запускаем логику SkidFling в отдельном потоке
     task.spawn(function()
-        local myChar = p.Character
-        local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-        local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+        local Character = p.Character
+        local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+        local RootPart = Humanoid and Humanoid.RootPart
+        local TCharacter = targetPlayer.Character
+        if not TCharacter then isFlinging = false return end
         
-        if not (myChar and myRoot and myHum) then return end
+        local THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
+        local TRootPart = THumanoid and THumanoid.RootPart
+        local THead = TCharacter:FindFirstChild("Head")
+        local Accessory = TCharacter:FindFirstChildOfClass("Accessory")
+        local Handle = Accessory and Accessory:FindFirstChild("Handle")
         
-        local savedCFrame = myRoot.CFrame
-        myHum:SetStateEnabled(Enum.HumanoidStateType.Dead, false) -- Отключаем смерть
-        
-        flingConn = R.Heartbeat:Connect(function()
-            local tRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-            if not isFlinging or not tRoot then return end
+        if Character and Humanoid and RootPart then
+            if RootPart.Velocity.Magnitude < 50 then
+                getgenv().OldPos = RootPart.CFrame
+            end
             
-            myRoot.CFrame = tRoot.CFrame * CFrame.new(0, 2, 0) -- Держимся за цель
+            if not TCharacter:FindFirstChildWhichIsA("BasePart") then 
+                isFlinging = false 
+                return 
+            end
             
-            tRoot.CFrame = tRoot.CFrame * CFrame.Angles(math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)))
-            tRoot.Velocity = Vector3.new(math.random(-999999, 999999), math.random(-999999, 999999), math.random(-999999, 999999))
-            tRoot.RotVelocity = Vector3.new(math.random(-999999, 999999), math.random(-999999, 999999), math.random(-999999, 999999))
-        end)
-        
-        task.wait(1.2)
-        
-        if flingConn then flingConn:Disconnect() flingConn = nil end
-        isFlinging = false
-        
-        myHum:SetStateEnabled(Enum.HumanoidStateType.Dead, true) -- Включаем смерть обратно
-        if myRoot and myRoot.Parent then
-            myRoot.CFrame = savedCFrame
-            myRoot.Velocity = Vector3.zero
-            myRoot.RotVelocity = Vector3.zero
+            local FPos = function(BasePart, Pos, Ang)
+                RootPart.CFrame = CFrame.new(BasePart.Position) * Pos * Ang
+                Character:SetPrimaryPartCFrame(CFrame.new(BasePart.Position) * Pos * Ang)
+                RootPart.Velocity = Vector3.new(9e7, 9e7 * 10, 9e7)
+                RootPart.RotVelocity = Vector3.new(9e8, 9e8, 9e8)
+            end
+            
+            local SFBasePart = function(BasePart)
+                local TimeToWait = 1.5
+                local Time = tick()
+                local Angle = 0
+                repeat
+                    if RootPart and THumanoid then
+                        Angle = Angle + 100
+                        FPos(BasePart, CFrame.new(0, 1.5, 0), CFrame.Angles(math.rad(Angle), 0, 0))
+                        task.wait()
+                        FPos(BasePart, CFrame.new(0, -1.5, 0), CFrame.Angles(math.rad(Angle), 0, 0))
+                        task.wait()
+                    end
+                until Time + TimeToWait < tick() or not isFlinging
+            end
+            
+            -- Отключаем смерть от падения
+            local oldDestroyHeight = workspace.FallenPartsDestroyHeight
+            workspace.FallenPartsDestroyHeight = 0/0
+            
+            local BV = Instance.new("BodyVelocity")
+            BV.Parent = RootPart
+            BV.Velocity = Vector3.new(0, 0, 0)
+            BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+            
+            Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+            
+            if TRootPart then
+                SFBasePart(TRootPart)
+            elseif THead then
+                SFBasePart(THead)
+            elseif Handle then
+                SFBasePart(Handle)
+            end
+            
+            BV:Destroy()
+            Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+            
+            -- Возвращаем на место, чтобы ты не умер
+            if getgenv().OldPos then
+                for i = 1, 10 do
+                    RootPart.CFrame = getgenv().OldPos * CFrame.new(0, .5, 0)
+                    Character:SetPrimaryPartCFrame(getgenv().OldPos * CFrame.new(0, .5, 0))
+                    Humanoid:ChangeState("GettingUp")
+                    for _, part in pairs(Character:GetChildren()) do
+                        if part:IsA("BasePart") then
+                            part.Velocity, part.RotVelocity = Vector3.new(), Vector3.new()
+                        end
+                    end
+                    task.wait()
+                end
+            end
+            
+            workspace.FallenPartsDestroyHeight = oldDestroyHeight
         end
         
+        isFlinging = false
         btn.Text = "Флинг: OFF"
         btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
     end)
