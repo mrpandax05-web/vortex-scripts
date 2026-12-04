@@ -11,11 +11,9 @@ local speedEnabled, targetSpeed, speedThread = false, 16, nil
 local flyY = 0
 local isFlinging = false
 
--- Переменные для нового Инф-джампа (Eclipse style)
+-- Переменные для Инф-джампа (Eclipse style)
 local holdingJump = false
-local holdingShift = false
 local jumpPower = 50
-local sprintSpeed = 40
 
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967" 
@@ -68,7 +66,7 @@ end)
 
 -- ================= ГЛАВНОЕ МЕНЮ =================
 local m = Instance.new("Frame")
-m.Size = UDim2.new(0, 550, 0, 350) -- Чуть увеличил высоту для новых кнопок
+m.Size = UDim2.new(0, 550, 0, 350) 
 m.Position = UDim2.new(0.5, 0, 0.5, 0)
 m.AnchorPoint = Vector2.new(0.5, 0.5)
 m.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
@@ -193,7 +191,7 @@ B("Скорость: OFF", y, function(btn)
         speedThread = task.spawn(function()
             while speedEnabled do
                 local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-                if h and not holdingShift then h.WalkSpeed = targetSpeed end
+                if h then h.WalkSpeed = targetSpeed end
                 task.wait()
             end
         end)
@@ -207,7 +205,7 @@ B("Скорость: OFF", y, function(btn)
 end)
 y += 35
 
--- ================= НОВЫЙ ИНФ-ДЖАМП (ECLIPSE STYLE) =================
+-- ================= ИНФ-ДЖАМП (ECLIPSE STYLE) =================
 B("Инф-джамп (Eclipse): OFF", y, function(btn)
     j = not j
     btn.Text = j and "Инф-джамп (Eclipse): ON" or "Инф-джамп (Eclipse): OFF"
@@ -215,6 +213,7 @@ B("Инф-джамп (Eclipse): OFF", y, function(btn)
 end)
 y += 35
 
+-- Обработка зажатия Пробела (ПК)
 U.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.Space then
@@ -236,24 +235,16 @@ U.InputBegan:Connect(function(input, gp)
                 task.wait()
             end
         end)
-    elseif input.KeyCode == Enum.KeyCode.LeftShift then
-        holdingShift = true
-        local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-        if h then h.WalkSpeed = sprintSpeed end
     end
 end)
 
 U.InputEnded:Connect(function(input)
     if input.KeyCode == Enum.KeyCode.Space then
         holdingJump = false
-    elseif input.KeyCode == Enum.KeyCode.LeftShift then
-        holdingShift = false
-        local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-        if h then h.WalkSpeed = speedEnabled and targetSpeed or 16 end
     end
 end)
 
--- Поддержка мобилок для Инф-джампа
+-- Поддержка мобилок (каждый тап дает импульс вверх)
 U.JumpRequest:Connect(function()
     if j and p.Character then
         local root = p.Character:FindFirstChild("HumanoidRootPart")
@@ -263,8 +254,6 @@ U.JumpRequest:Connect(function()
         end
     end
 end)
-
-y += 5
 
 B("Полёт: OFF", y, function(btn)
     f = not f
@@ -380,4 +369,219 @@ B("Выбрать игрока", y, function()
     listTitle.Parent = listGui
     local cTitle = Instance.new("UICorner"); cTitle.CornerRadius = UDim.new(0, 15); cTitle.Parent = listTitle
     
-    local
+    local scrollList = Instance.new("ScrollingFrame")
+    scrollList.Size = UDim2.new(1, 0, 0.85, -40)
+    scrollList.Position = UDim2.new(0, 0, 0, 40)
+    scrollList.BackgroundTransparency = 1
+    scrollList.ScrollBarThickness = 5
+    scrollList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    scrollList.Parent = listGui
+    
+    local yPos = 5
+    for _, plr in ipairs(P:GetPlayers()) do
+        if plr ~= p then
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(0.9, 0, 0, 30)
+            btn.Position = UDim2.new(0.05, 0, 0, yPos)
+            btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+            btn.BackgroundTransparency = 0.4
+            btn.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
+            btn.TextColor3 = Color3.new(1,1,1)
+            btn.TextScaled = true
+            btn.Parent = scrollList
+            local cBtn = Instance.new("UICorner"); cBtn.CornerRadius = UDim.new(0, 8); cBtn.Parent = btn
+            
+            btn.MouseButton1Click:Connect(function()
+                targetPlayer = plr
+                targetLabel.Text = "Цель: " .. plr.DisplayName
+                listGui:Destroy()
+            end)
+            yPos += 35
+        end
+    end
+    
+    local closeBtnList = Instance.new("TextButton")
+    closeBtnList.Size = UDim2.new(0.3, 0, 0, 30)
+    closeBtnList.Position = UDim2.new(0.35, 0, 1, -35)
+    closeBtnList.BackgroundColor3 = Color3.fromRGB(150,40,40)
+    closeBtnList.Text = "Закрыть"
+    closeBtnList.TextColor3 = Color3.new(1,1,1)
+    closeBtnList.Parent = listGui
+    local cCloseList = Instance.new("UICorner"); cCloseList.CornerRadius = UDim.new(0, 8); cCloseList.Parent = closeBtnList
+    closeBtnList.MouseButton1Click:Connect(function() listGui:Destroy() end)
+end)
+y += 35
+
+-- ================= НОВЫЙ РАБОЧИЙ ФЛИНГ (SkidFling) =================
+B("Флинг: OFF", y, function(btn)
+    if isFlinging then
+        isFlinging = false
+        btn.Text = "Флинг: OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+        return
+    end
+    
+    if not targetPlayer or not targetPlayer.Character then
+        btn.Text = "Цель мертва!"
+        task.wait(1.5)
+        btn.Text = "Флинг: OFF"
+        return
+    end
+    
+    btn.Text = "Флинг: ON (" .. targetPlayer.DisplayName .. ")"
+    btn.BackgroundColor3 = Color3.fromRGB(150,30,30)
+    isFlinging = true
+    
+    -- Запускаем логику SkidFling в отдельном потоке
+    task.spawn(function()
+        local Character = p.Character
+        local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+        local RootPart = Humanoid and Humanoid.RootPart
+        local TCharacter = targetPlayer.Character
+        if not TCharacter then isFlinging = false return end
+        
+        local THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
+        local TRootPart = THumanoid and THumanoid.RootPart
+        local THead = TCharacter:FindFirstChild("Head")
+        local Accessory = TCharacter:FindFirstChildOfClass("Accessory")
+        local Handle = Accessory and Accessory:FindFirstChild("Handle")
+        
+        if Character and Humanoid and RootPart then
+            if RootPart.Velocity.Magnitude < 50 then
+                getgenv().OldPos = RootPart.CFrame
+            end
+            
+            if not TCharacter:FindFirstChildWhichIsA("BasePart") then 
+                isFlinging = false 
+                return 
+            end
+            
+            local FPos = function(BasePart, Pos, Ang)
+                RootPart.CFrame = CFrame.new(BasePart.Position) * Pos * Ang
+                Character:SetPrimaryPartCFrame(CFrame.new(BasePart.Position) * Pos * Ang)
+                RootPart.Velocity = Vector3.new(9e7, 9e7 * 10, 9e7)
+                RootPart.RotVelocity = Vector3.new(9e8, 9e8, 9e8)
+            end
+            
+            local SFBasePart = function(BasePart)
+                local TimeToWait = 1.5
+                local Time = tick()
+                local Angle = 0
+                repeat
+                    if RootPart and THumanoid then
+                        Angle = Angle + 100
+                        FPos(BasePart, CFrame.new(0, 1.5, 0), CFrame.Angles(math.rad(Angle), 0, 0))
+                        task.wait()
+                        FPos(BasePart, CFrame.new(0, -1.5, 0), CFrame.Angles(math.rad(Angle), 0, 0))
+                        task.wait()
+                    end
+                until Time + TimeToWait < tick() or not isFlinging
+            end
+            
+            -- Отключаем смерть от падения
+            local oldDestroyHeight = workspace.FallenPartsDestroyHeight
+            workspace.FallenPartsDestroyHeight = 0/0
+            
+            local BV = Instance.new("BodyVelocity")
+            BV.Parent = RootPart
+            BV.Velocity = Vector3.new(0, 0, 0)
+            BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+            
+            Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+            
+            if TRootPart then
+                SFBasePart(TRootPart)
+            elseif THead then
+                SFBasePart(THead)
+            elseif Handle then
+                SFBasePart(Handle)
+            end
+            
+            BV:Destroy()
+            Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+            
+            -- Возвращаем на место, чтобы ты не умер
+            if getgenv().OldPos then
+                for i = 1, 10 do
+                    RootPart.CFrame = getgenv().OldPos * CFrame.new(0, .5, 0)
+                    Character:SetPrimaryPartCFrame(getgenv().OldPos * CFrame.new(0, .5, 0))
+                    Humanoid:ChangeState("GettingUp")
+                    for _, part in pairs(Character:GetChildren()) do
+                        if part:IsA("BasePart") then
+                            part.Velocity, part.RotVelocity = Vector3.new(), Vector3.new()
+                        end
+                    end
+                    task.wait()
+                end
+            end
+            
+            workspace.FallenPartsDestroyHeight = oldDestroyHeight
+        end
+        
+        isFlinging = false
+        btn.Text = "Флинг: OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+    end)
+end, Color3.fromRGB(120,40,40))
+y += 45
+
+-- ================= ПОЛЗУНКИ РАЗМЕРА =================
+local plusBtn = B("Размер: +", y, function() end)
+plusBtn.MouseButton1Down:Connect(function()
+    uiScale.Scale = math.clamp(uiScale.Scale + 0.1, 0.3, 1.2)
+end)
+y += 35
+
+local minusBtn = B("Размер: -", y, function() end)
+minusBtn.MouseButton1Down:Connect(function()
+    uiScale.Scale = math.clamp(uiScale.Scale - 0.1, 0.3, 1.2)
+end)
+y += 45
+
+-- ================= КНОПКА "V" =================
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 50, 0, 50)
+openBtn.Position = UDim2.new(0, 20, 0, 20)
+openBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+openBtn.BackgroundTransparency = 0.2
+openBtn.Text = "V"
+openBtn.TextColor3 = Color3.fromRGB(150, 200, 255)
+openBtn.TextScaled = true
+openBtn.Font = Enum.Font.GothamBold
+openBtn.Visible = false
+openBtn.Parent = g
+local cOpen = Instance.new("UICorner"); cOpen.CornerRadius = UDim.new(1, 0); cOpen.Parent = openBtn
+
+local dragStartBtn, startPosBtn, draggingBtn = nil, nil, false
+openBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingBtn = true; dragStartBtn = input.Position; startPosBtn = openBtn.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then draggingBtn = false end end)
+    end
+end)
+U.InputChanged:Connect(function(input)
+    if draggingBtn and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStartBtn
+        local screenSize = workspace.CurrentCamera.ViewportSize
+        local newX = math.clamp(startPosBtn.X.Offset + delta.X, 0, screenSize.X - 50)
+        local newY = math.clamp(startPosBtn.Y.Offset + delta.Y, 0, screenSize.Y - 50)
+        openBtn.Position = UDim2.new(0, newX, 0, newY)
+    end
+end)
+
+minBtn.MouseButton1Click:Connect(function()
+    clickSound:Play()
+    m.Visible = false
+    openBtn.Visible = true
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    clickSound:Play()
+    g:Destroy()
+end)
+
+openBtn.MouseButton1Click:Connect(function()
+    clickSound:Play()
+    m.Visible = true
+    openBtn.Visible = false
+end)
