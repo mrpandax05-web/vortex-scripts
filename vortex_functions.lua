@@ -67,21 +67,26 @@ local function MakeButton(text, callback)
     return btn
 end
 
--- ================= ИНФИНИТ ДЖАМП (ТВОЙ КОД) =================
+-- ================= ИНФИНИТ ДЖАМП (ЖЕСТКИЙ МЕТОД) =================
 local ijBtn = MakeButton("Инф-джамп: OFF", function(btn)
     infJumpEnabled = not infJumpEnabled
     btn.Text = infJumpEnabled and "Инф-джамп: ON" or "Инф-джамп: OFF"
     btn.BackgroundColor3 = infJumpEnabled and Color3.fromRGB(30, 150, 30) or Color3.fromRGB(60, 60, 60)
 end)
 
--- Встроенный твой код (с проверкой на включение кнопки)
+-- Слушаем прыжок (на телефоне срабатывает при нажатии на кнопку прыжка)
 U.JumpRequest:Connect(function()
-    if infJumpEnabled then
-        local character = p.Character
-        if not character then return end
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
-        if humanoid then
-            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+    if infJumpEnabled and p.Character then
+        local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            -- Создаем BodyVelocity, который жестко толкает вверх на 0.1 секунды
+            local bv = Instance.new("BodyVelocity")
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bv.Velocity = Vector3.new(0, 100, 0) -- Сила прыжка
+            bv.Parent = hrp
+            
+            -- Удаляем через 0.1 сек, чтобы не улететь в космос
+            game:GetService("Debris"):AddItem(bv, 0.1)
         end
     end
 end)
@@ -158,7 +163,7 @@ MakeButton("ФЛИНГ", function(btn)
     btn.Text = "ФЛИНГ (РАБОТАЕТ)"
     btn.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
 
-    -- Логика SkidFling
+    -- Логика SkidFling (Самая мощная)
     task.spawn(function()
         local char = p.Character
         local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -167,11 +172,14 @@ MakeButton("ФЛИНГ", function(btn)
         local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
         
         if root and tRoot then
+            -- Отключаем смерть от падения
             local oldFall = workspace.FallenPartsDestroyHeight
             workspace.FallenPartsDestroyHeight = 0/0
             
+            -- Телепорт к цели
             root.CFrame = tRoot.CFrame * CFrame.new(0, 2, 0)
             
+            -- Бешеное вращение
             local timePassed = 0
             repeat
                 root.Velocity = Vector3.new(9e7, 9e7, 9e7)
@@ -181,6 +189,7 @@ MakeButton("ФЛИНГ", function(btn)
                 timePassed += 1
             until timePassed > 40 or not isFlinging
             
+            -- Возвращаемся на место
             root.Velocity = Vector3.zero
             root.RotVelocity = Vector3.zero
             workspace.FallenPartsDestroyHeight = oldFall
