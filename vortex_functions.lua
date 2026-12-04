@@ -11,6 +11,10 @@ local speedEnabled, targetSpeed, speedThread = false, 16, nil
 local flyY = 0
 local isFlinging = false
 
+-- Переменные для Инф-джампа (Eclipse style)
+local holdingJump = false
+local jumpPower = 50
+
 local clickSound = Instance.new("Sound")
 clickSound.SoundId = "rbxassetid://12221967" 
 clickSound.Volume = 1
@@ -62,7 +66,7 @@ end)
 
 -- ================= ГЛАВНОЕ МЕНЮ =================
 local m = Instance.new("Frame")
-m.Size = UDim2.new(0, 550, 0, 320)
+m.Size = UDim2.new(0, 550, 0, 350) 
 m.Position = UDim2.new(0.5, 0, 0.5, 0)
 m.AnchorPoint = Vector2.new(0.5, 0.5)
 m.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
@@ -201,33 +205,52 @@ B("Скорость: OFF", y, function(btn)
 end)
 y += 35
 
-B("Инф-джамп: OFF", y, function(btn)
+-- ================= ИНФ-ДЖАМП (ECLIPSE STYLE) =================
+B("Инф-джамп (Eclipse): OFF", y, function(btn)
     j = not j
-    btn.Text = j and "Инф-джамп: ON" or "Инф-джамп: OFF"
+    btn.Text = j and "Инф-джамп (Eclipse): ON" or "Инф-джамп (Eclipse): OFF"
     btn.BackgroundColor3 = j and Color3.fromRGB(30,150,30) or Color3.fromRGB(60,60,60)
 end)
 y += 35
 
+-- Обработка зажатия Пробела (ПК)
+U.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.Space then
+        holdingJump = true
+        task.spawn(function()
+            while holdingJump and j do
+                local char = p.Character
+                if char then
+                    local humanoid = char:FindFirstChildOfClass("Humanoid")
+                    local root = char:FindFirstChild("HumanoidRootPart")
+                    if humanoid and root then
+                        local state = humanoid:GetState()
+                        if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
+                            local currentVel = root.Velocity
+                            root.Velocity = Vector3.new(currentVel.X, jumpPower, currentVel.Z)
+                        end
+                    end
+                end
+                task.wait()
+            end
+        end)
+    end
+end)
+
+U.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.Space then
+        holdingJump = false
+    end
+end)
+
+-- Поддержка мобилок (каждый тап дает импульс вверх)
 U.JumpRequest:Connect(function()
     if j and p.Character then
-        local h = p.Character:FindFirstChildOfClass("Humanoid")
-        local r = p.Character:FindFirstChild("HumanoidRootPart")
-        
-        if h and r then
-            local plat = Instance.new("Part")
-            plat.Size = Vector3.new(10, 2, 10)
-            plat.CFrame = r.CFrame * CFrame.new(0, -3.5, 0) 
-            plat.Anchored = true
-            plat.CanCollide = true
-            plat.Transparency = 1
-            plat.Parent = workspace
-            
-            h:ChangeState(Enum.HumanoidStateType.Jumping)
-            r.Velocity = Vector3.new(r.Velocity.X, 60, r.Velocity.Z)
-            
-            task.delay(0.4, function()
-                if plat then plat:Destroy() end
-            end)
+        local root = p.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            local currentVel = root.Velocity
+            root.Velocity = Vector3.new(currentVel.X, jumpPower, currentVel.Z)
         end
     end
 end)
